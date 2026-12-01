@@ -5,7 +5,7 @@
 /// ENABLE_LOGIN=false
 /// BASE_URL=
 /// GITHUB_URL=
-/// TELEGRAM_URL=
+/// TELEGRAM_URL=https://t.me/clash_nova_x
 /// ```
 class AppEnv {
   const AppEnv._();
@@ -26,6 +26,9 @@ class AppEnv {
     defaultValue: 'https://github.com/clashnova-dev/ClashNova-Mobile',
   );
 
-  /// About page: chat group link. Empty hides the row.
-  static const String telegramUrl = String.fromEnvironment('TELEGRAM_URL');
+  /// About page: Telegram channel. Empty hides the row.
+  static const String telegramUrl = String.fromEnvironment(
+    'TELEGRAM_URL',
+    defaultValue: 'https://t.me/clash_nova_x',
+  );
 }

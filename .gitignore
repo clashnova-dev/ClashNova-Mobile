@@ -50,10 +50,4 @@ app.*.map.json
 /third_party/sing_box/android/.gradle/
 /third_party/sing_box/android/build/
 
-.env
-.env.*
-!.env.example
-*.p12
-*.mobileprovision
-
-/release-artifacts/
+release-artifacts/

@@ -30,7 +30,7 @@ class ConnectionMachine {
   final Map<String, String> transitions;
 
   static Future<ConnectionMachine> load() async {
-    final file = File('${Directory.current.path}/contracts/connection-state.vectors.json');
+    final file = File('${Directory.current.path}/../contracts/connection-state.vectors.json');
     final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     final transitions = <String, String>{};
     for (final item in raw['transitions'] as List<dynamic>) {

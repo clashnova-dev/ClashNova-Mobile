@@ -184,6 +184,75 @@ abstract final class SingBoxDnsServer {
         (resolver == null || resolver == '');
   }
 
+  /// Rewrites a legacy sing-box <1.12 dns block to the 1.14 format in place:
+  /// each `{"address": ...}` server becomes a typed `{"type": ...}` server, the
+  /// removed top-level `fakeip` block folds into a `{"type":"fakeip"}` server,
+  /// and forms with no 1.14 server equivalent (`rcode://`, plain `http://`) are
+  /// dropped. New-format servers and blocks with no legacy trace are untouched.
+  /// sing-box 1.14 removed the legacy shape, so an imported profile written for
+  /// an older core fails to start ("legacy DNS server formats ... removed")
+  /// without this.
+  static void migrateLegacyBlock(Map<String, dynamic> dns) {
+    final servers = dns['servers'];
+    final fakeip = dns['fakeip'];
+    final list = servers is List ? servers : null;
+    final hasFakeipBlock = fakeip is Map;
+    final hasLegacy = list != null &&
+        list.any((s) => s is Map && s['address'] is String && s['type'] == null);
+    if (!hasLegacy && !hasFakeipBlock) return;
+    final v4 =
+        (hasFakeipBlock ? fakeip['inet4_range'] : null) as String? ??
+        '198.18.0.0/15';
+    final v6 =
+        (hasFakeipBlock ? fakeip['inet6_range'] : null) as String? ?? 'fc00::/18';
+    if (list != null) {
+      final out = <Map<String, dynamic>>[];
+      for (final raw in list) {
+        if (raw is! Map) continue;
+        final server = Map<String, dynamic>.from(raw);
+        if (server['type'] is String) {
+          out.add(server); // already 1.14.
+          continue;
+        }
+        final address = (server['address'] as String?)?.trim() ?? '';
+        final tag =
+            (server['tag'] is String && (server['tag'] as String).isNotEmpty)
+            ? server['tag'] as String
+            : null;
+        if (address.toLowerCase() == 'fakeip') {
+          out.add({
+            'type': 'fakeip',
+            if (tag != null) 'tag': tag,
+            'inet4_range': v4,
+            'inet6_range': v6,
+          });
+          continue;
+        }
+        final detour =
+            (server['detour'] is String &&
+                (server['detour'] as String).isNotEmpty)
+            ? server['detour'] as String
+            : null;
+        final resolver =
+            (server['address_resolver'] is String &&
+                (server['address_resolver'] as String).isNotEmpty)
+            ? server['address_resolver'] as String
+            : null;
+        final converted = tryParse(
+          address,
+          tag: tag ?? '',
+          detour: detour,
+          domainResolver: resolver,
+        );
+        if (converted == null) continue; // No 1.14 server equivalent: drop.
+        if (tag == null) converted.remove('tag');
+        out.add(converted);
+      }
+      dns['servers'] = out;
+    }
+    dns.remove('fakeip');
+  }
+
   static Map<String, dynamic> _remote({
     required String type,
     required String tag,

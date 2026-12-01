@@ -323,6 +323,12 @@ class SingBox {
           throw const SingBoxConfigException('Expected a JSON object.');
         }
         final map = Map<String, dynamic>.from(decoded);
+        // Migrate a legacy (<1.12) dns block up front so even the untouched
+        // `applyRules: false` passthrough below starts on sing-box 1.14+.
+        final dns = map['dns'];
+        if (dns is Map<String, dynamic>) {
+          SingBoxDnsServer.migrateLegacyBlock(dns);
+        }
         final isFull =
             map.containsKey('outbounds') ||
             map.containsKey('inbounds') ||

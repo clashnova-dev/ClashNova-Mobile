@@ -15,6 +15,7 @@
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white">
   <img alt="sing-box core" src="https://img.shields.io/badge/core-sing--box-7d56f4?style=flat-square">
   <a href="https://x.com/ClashNova2048"><img alt="Follow on X" src="https://img.shields.io/badge/Follow-%40ClashNova2048-000000?style=flat-square&logo=x&logoColor=white"></a>
+  <a href="https://t.me/clash_nova_x"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-%40clash__nova__x-26A5E4?style=flat-square&logo=telegram&logoColor=white"></a>
 </p>
 
 <p>

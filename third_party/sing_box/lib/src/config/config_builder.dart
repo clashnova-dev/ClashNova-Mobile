@@ -210,6 +210,12 @@ class SingBoxConfigBuilder {
     SingBoxRoutingRules rules = const SingBoxRoutingRules(),
   }) {
     final result = deepCopyMap(config);
+    // Migrate a legacy (<1.12) dns block from the imported config before anything
+    // else touches it, so a profile written for an older core still starts on 1.14+.
+    final existingDns = result['dns'];
+    if (existingDns is Map<String, dynamic>) {
+      SingBoxDnsServer.migrateLegacyBlock(existingDns);
+    }
 
     final outbounds = _list(result, 'outbounds');
     final endpointList = result['endpoints'];
