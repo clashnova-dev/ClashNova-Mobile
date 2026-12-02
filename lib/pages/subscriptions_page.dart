@@ -38,7 +38,7 @@ class SubscriptionsPage extends StatelessWidget {
         heroTag: 'add-subscription',
         onPressed: () => _showAddDialog(context, state),
         backgroundColor: AppColors.brand,
-        foregroundColor: Colors.white,
+        foregroundColor: AppColors.onBrand,
         icon: const Icon(LucideIcons.plus),
         label: Text(t('subs.add')),
       ),
@@ -118,7 +118,7 @@ class SubscriptionsPage extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.sheet,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -155,8 +155,7 @@ class SubscriptionsPage extends StatelessWidget {
                           elevation: 0,
                           margin: const EdgeInsets.symmetric(vertical: 4),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: AppColors.line)),
+                              borderRadius: BorderRadius.circular(12)),
                           child: ListTile(
                             leading: Icon(LucideIcons.monitorSmartphone,
                                 color: AppColors.brandText),

@@ -144,7 +144,7 @@ class _ChainPageState extends State<ChainPage> {
     }
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.card,
+      backgroundColor: AppColors.sheet,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -242,9 +242,7 @@ class _ChainRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppMetrics.radius),
-        boxShadow: AppColors.shadowCard,
       ),
       child: Row(
         children: [

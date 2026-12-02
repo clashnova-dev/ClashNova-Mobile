@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// A white rounded card used across pages (the desktop "panel").
+/// A mist-gray block for content that needs a surface of its own (the
+/// desktop node strip). No border and no shadow: pages are organised by
+/// spacing and hairlines, not by framing every module.
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.child, this.padding});
 
@@ -13,12 +15,10 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: padding ?? const EdgeInsets.all(AppMetrics.pad),
+      padding: padding ?? const EdgeInsets.all(AppMetrics.gap),
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppMetrics.radius),
-        boxShadow: AppColors.shadowCard,
       ),
       child: child,
     );
@@ -42,7 +42,7 @@ class CodeChip extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: tone.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
       ),
       child: icon != null
           ? Icon(icon, color: tone, size: 18)
@@ -55,7 +55,8 @@ class CodeChip extends StatelessWidget {
 }
 
 /// A tappable row in the home menu list (icon · title · subtitle · chevron),
-/// echoing the desktop sidebar nav.
+/// echoing the desktop sidebar nav: a flat row with a linear icon, separated
+/// from its neighbours by a hairline rather than a card frame.
 class MenuTile extends StatelessWidget {
   const MenuTile({
     super.key,
@@ -74,31 +75,16 @@ class MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(AppMetrics.radius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppMetrics.radius),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(AppMetrics.radius),
-            boxShadow: AppColors.shadowCard,
-          ),
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: AppColors.brand, size: 20),
-              ),
-              const SizedBox(width: 14),
+              Icon(icon, color: AppColors.strong, size: 22),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,6 +95,8 @@ class MenuTile extends StatelessWidget {
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: AppColors.muted, fontSize: 12)),
                     ],
                   ],
@@ -145,10 +133,10 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.card,
+      backgroundColor: AppColors.sheet,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppMetrics.radius)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
         child: Column(
@@ -252,7 +240,7 @@ class AppSelect<T> extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: AppColors.sheet,
           border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(AppMetrics.radiusBtn),
         ),
@@ -278,9 +266,9 @@ class AppSelect<T> extends StatelessWidget {
   void _open(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.card,
+      backgroundColor: AppColors.sheet,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppMetrics.radius)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(

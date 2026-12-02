@@ -1,7 +1,7 @@
 name: airport_mobile
 description: ClashNova 移动客户端
 publish_to: "none"
-version: 0.1.1+2
+version: 0.1.2+3
 
 environment:
   sdk: ">=3.12.0 <4.0.0"

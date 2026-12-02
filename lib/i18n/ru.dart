@@ -50,6 +50,8 @@ const Map<String, String> kRu = {
   'chain.allAdded': 'Все узлы уже в цепочке',
 
   'home.routeMode': 'Режим маршрутизации',
+  'home.connect': 'Подключить',
+  'home.disconnect': 'Отключить',
   'home.subscription': 'Подписки',
   'home.subsSubtitle': 'Clash · sing-box · обычные · всего {n}',
   'home.connections': 'Соединения',

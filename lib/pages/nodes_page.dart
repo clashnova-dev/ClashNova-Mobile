@@ -200,9 +200,7 @@ class _ChainEntry extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: active ? AppColors.selectedBorder : AppColors.line),
               borderRadius: BorderRadius.circular(AppMetrics.radius),
-              boxShadow: active ? null : AppColors.shadowCard,
             ),
             child: Row(
               children: [
@@ -381,7 +379,7 @@ class _SelectableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.selected : AppColors.card,
+      color: selected ? AppColors.selected : Colors.transparent,
       borderRadius: BorderRadius.circular(AppMetrics.radius),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppMetrics.radius),
@@ -391,9 +389,7 @@ class _SelectableRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: selected ? AppColors.selectedBorder : AppColors.line),
               borderRadius: BorderRadius.circular(AppMetrics.radius),
-              boxShadow: selected ? null : AppColors.shadowCard,
             ),
             child: Row(
               children: [

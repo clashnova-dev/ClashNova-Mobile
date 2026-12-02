@@ -55,6 +55,8 @@ const Map<String, String> kDe = {
 
   // home
   'home.routeMode': 'Routing-Modus',
+  'home.connect': 'Verbinden',
+  'home.disconnect': 'Trennen',
   'home.subscription': 'Abonnements',
   'home.subsSubtitle': 'Clash · sing-box · generisch · {n} insgesamt',
   'home.connections': 'Verbindungen',

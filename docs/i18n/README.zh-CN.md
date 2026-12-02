@@ -70,9 +70,12 @@ flutter pub get
 python3 scripts/prepare-libbox.py android
 python3 scripts/prepare-libbox.py apple
 flutter run --dart-define-from-file=.env                                               # 连接设备调试
-flutter build apk --release --dart-define-from-file=.env                               # Android
+flutter build apk --release --dart-define-from-file=.env                               # Android：arm64-v8a、armeabi-v7a、x86_64 各一份
+flutter build appbundle --release --dart-define-from-file=.env                         # Play 商店 AAB
 flutter build ipa --release --dart-define-from-file=.env --export-method development   # iOS
 ```
+
+体积主要来自每套 ABI 一份 `libbox.so`（约 55–60MB）。发布构建会把 arm64-v8a、armeabi-v7a、x86_64 分开打包，不合成一个安装包。
 
 ### 配置(.env)
 

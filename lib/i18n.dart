@@ -102,6 +102,8 @@ const Map<String, String> kEn = {
 
   // home
   'home.routeMode': 'Routing mode',
+  'home.connect': 'Connect',
+  'home.disconnect': 'Disconnect',
   'home.subscription': 'Subscriptions',
   'home.subsSubtitle': 'Clash · sing-box · generic · {n} total',
   'home.connections': 'Connections',
@@ -397,6 +399,8 @@ const Map<String, String> kZh = {
 
   // home
   'home.routeMode': '路由模式',
+  'home.connect': '连接',
+  'home.disconnect': '断开连接',
   'home.subscription': '订阅',
   'home.subsSubtitle': 'Clash · sing-box · 通用 · 共 {n} 条',
   'home.connections': '连接',

@@ -13,7 +13,7 @@ import 'nodes_page.dart';
 import 'subscriptions_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-const String _appVersion = '0.1.0';
+const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.2');
 
 /// Open an external About-page link (repository, chat group) in the browser.
 void _openUrl(String url) {
@@ -223,7 +223,7 @@ class SettingsPage extends StatelessWidget {
   void _showSheet(BuildContext context, {required String title, required List<Widget> children}) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.card,
+      backgroundColor: AppColors.sheet,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -371,10 +371,7 @@ class _GroupBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line),
         borderRadius: BorderRadius.circular(AppMetrics.radius),
-        boxShadow: AppColors.shadowCard,
       ),
       child: Column(
         children: [
@@ -420,7 +417,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
-            SizedBox(width: 20, height: 20, child: Center(child: leading ?? Icon(icon, size: 20, color: AppColors.brand))),
+            SizedBox(width: 20, height: 20, child: Center(child: leading ?? Icon(icon, size: 20, color: AppColors.strong))),
             const SizedBox(width: 14),
             Text(label, style: TextStyle(fontSize: 15, color: AppColors.ink)),
             const SizedBox(width: 12),

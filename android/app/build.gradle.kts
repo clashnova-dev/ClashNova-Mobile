@@ -30,6 +30,16 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Fat APK 默认会打进 arm64 + armeabi-v7a + x86_64（每套 libbox ~55–60MB）。
+        // 真机分发默认只留 arm64；模拟器或老 32 位机用 -PairportIncludeAbis=... 覆盖。
+        ndk {
+            abiFilters.clear()
+            abiFilters += (project.findProperty("airportIncludeAbis") as String?)
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?: listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
@@ -51,6 +61,12 @@ android {
             // Without a private release key, build unsigned for validation.
             // Never silently ship a publicly reproducible debug identity.
             signingConfig = if (releaseKeyFile.exists()) signingConfigs.getByName("release") else null
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

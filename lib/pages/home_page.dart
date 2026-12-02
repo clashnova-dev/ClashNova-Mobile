@@ -61,12 +61,13 @@ class HomePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppMetrics.pad),
           children: [
-            _ConnectCard(state: state, tone: tone),
-            const SizedBox(height: AppMetrics.gap),
-            _ModeSelector(state: state),
+            _ConnectHero(state: state, tone: tone),
             const SizedBox(height: AppMetrics.gap),
             _CurrentNodeCard(state: state),
             const SizedBox(height: AppMetrics.gap),
+            _ModeSelector(state: state),
+            const SizedBox(height: AppMetrics.gap),
+            Divider(color: AppColors.line),
             MenuTile(
               icon: LucideIcons.rss,
               title: t('home.subscription'),
@@ -74,7 +75,7 @@ class HomePage extends StatelessWidget {
                   {'n': '${state.subscriptions.length + state.externalSubs.length}'}),
               onTap: () => _push(context, const SubscriptionsPage()),
             ),
-            const SizedBox(height: 10),
+            Divider(color: AppColors.line),
             ValueListenableBuilder<List<SingBoxConnection>>(
               valueListenable: state.connections,
               builder: (context, conns, _) => MenuTile(
@@ -85,14 +86,14 @@ class HomePage extends StatelessWidget {
                 onTap: () => _push(context, const ConnectionsPage()),
               ),
             ),
-            const SizedBox(height: 10),
+            Divider(color: AppColors.line),
             MenuTile(
               icon: LucideIcons.scrollText,
               title: t('home.logs'),
               subtitle: t('home.logsSubtitle'),
               onTap: () => _push(context, const LogsPage()),
             ),
-            const SizedBox(height: 10),
+            Divider(color: AppColors.line),
             MenuTile(
               icon: LucideIcons.share2,
               title: t('home.lan'),
@@ -110,8 +111,10 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _ConnectCard extends StatelessWidget {
-  const _ConnectCard({required this.state, required this.tone});
+/// Open hero, as on the desktop overview: the state as a large title, one
+/// primary pill action, and the connection graphic on the right.
+class _ConnectHero extends StatelessWidget {
+  const _ConnectHero({required this.state, required this.tone});
 
   final AppState state;
   final Color tone;
@@ -119,28 +122,54 @@ class _ConnectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final phase = state.phase;
-    final label = _statusText(phase);
     final isBusy = state.connecting || state.busy;
+    final onTap = state.busy ? null : () => state.toggleConnect();
 
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-      child: Column(
-        children: [
-          _PowerButton(
-            tone: tone,
-            busy: isBusy,
-            onTap: state.busy ? null : () => state.toggleConnect(),
-          ),
-          const SizedBox(height: 16),
-          Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: tone)),
-          const SizedBox(height: 4),
-          _SubLine(state: state),
-          if (state.connected) ...[
-            const SizedBox(height: 16),
-            _SpeedRow(state: state),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _statusText(phase),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 32,
+                      height: 1.25,
+                      letterSpacing: -0.5,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  _SubLine(state: state),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _PowerDial(
+              tone: tone,
+              active: state.connected && !isBusy,
+              busy: isBusy,
+              onTap: onTap,
+            ),
           ],
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: onTap,
+          child: Text(state.t(state.connected ? 'home.disconnect' : 'home.connect')),
+        ),
+        if (state.connected) ...[
+          const SizedBox(height: 16),
+          _SpeedRow(state: state),
         ],
-      ),
+      ],
     );
   }
 
@@ -171,8 +200,9 @@ class _SubLine extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!state.connected) {
       return Text(state.message,
-          style: TextStyle(color: AppColors.muted, fontSize: 13),
-          textAlign: TextAlign.center);
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: AppColors.muted, fontSize: 13));
     }
     final label = state.chainActive ? state.chainSummary : state.currentNodeLabel;
     return ValueListenableBuilder<Duration>(
@@ -182,7 +212,6 @@ class _SubLine extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: AppColors.muted, fontSize: 13),
-        textAlign: TextAlign.center,
       ),
     );
   }
@@ -249,20 +278,18 @@ class _Segment extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.card : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: selected ? AppColors.line : Colors.transparent),
-          boxShadow: selected ? AppColors.shadowCard : null,
+          color: selected ? AppColors.raised : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? AppColors.brandText : AppColors.muted,
+            color: selected ? AppColors.ink : AppColors.muted,
           ),
         ),
       ),
@@ -302,12 +329,7 @@ class _CurrentNodeCard extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const NodesPage()),
         ),
         child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(AppMetrics.radius),
-            boxShadow: AppColors.shadowCard,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Row(
             children: [
               CodeChip(
@@ -349,6 +371,7 @@ class _CurrentNodeCard extends StatelessWidget {
   }
 }
 
+/// Live rates as two open metrics above a hairline, download first.
 class _SpeedRow extends StatelessWidget {
   const _SpeedRow({required this.state});
   final AppState state;
@@ -360,69 +383,134 @@ class _SpeedRow extends StatelessWidget {
       builder: (context, s, _) {
         final up = s?.uploadSpeed ?? 0;
         final down = s?.downloadSpeed ?? 0;
-        return Row(
-          children: [
-            Expanded(child: _SpeedTile(icon: LucideIcons.arrowUp, label: state.t('home.up'), value: formatRate(up))),
-            const SizedBox(width: 12),
-            Expanded(child: _SpeedTile(icon: LucideIcons.arrowDown, label: state.t('home.down'), value: formatRate(down))),
-          ],
+        return Container(
+          padding: const EdgeInsets.only(top: 14),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+          child: Row(
+            children: [
+              Expanded(
+                child: _SpeedMetric(
+                    icon: LucideIcons.arrowDown,
+                    tone: AppColors.download,
+                    label: state.t('home.down'),
+                    value: formatRate(down)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _SpeedMetric(
+                    icon: LucideIcons.arrowUp,
+                    tone: AppColors.upload,
+                    label: state.t('home.up'),
+                    value: formatRate(up)),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 }
 
-class _SpeedTile extends StatelessWidget {
-  const _SpeedTile({required this.icon, required this.label, required this.value});
+class _SpeedMetric extends StatelessWidget {
+  const _SpeedMetric(
+      {required this.icon, required this.tone, required this.label, required this.value});
   final IconData icon;
+  final Color tone;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.muted),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(color: AppColors.muted, fontSize: 12)),
-          const Spacer(),
-          Text(value,
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.ink)),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 22,
+              letterSpacing: -0.3,
+              color: AppColors.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            )),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Icon(icon, size: 14, color: tone),
+            const SizedBox(width: 4),
+            Text(label, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _PowerButton extends StatelessWidget {
-  const _PowerButton({required this.tone, required this.busy, this.onTap});
+/// Connection graphic: quiet rings around a disc, with a status dot. The disc
+/// fills with the accent once connected; the dot carries the state tone.
+class _PowerDial extends StatelessWidget {
+  const _PowerDial({required this.tone, required this.active, required this.busy, this.onTap});
   final Color tone;
+  final bool active;
   final bool busy;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 128,
-        height: 128,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: tone.withValues(alpha: 0.10),
-          border: Border.all(color: tone.withValues(alpha: 0.35), width: 3),
-        ),
-        child: Center(
-          child: busy
-              ? SizedBox(
-                  width: 40, height: 40, child: CircularProgressIndicator(strokeWidth: 3, color: tone))
-              : Icon(LucideIcons.power, size: 54, color: tone),
+    final filled = active || busy;
+    final fg = filled ? AppColors.onBrand : AppColors.muted;
+    return ExcludeSemantics(
+      child: GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 104,
+          height: 104,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.card)),
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.line),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: filled ? AppColors.brand : AppColors.paper,
+                  border: Border.all(color: filled ? Colors.transparent : AppColors.border),
+                ),
+                child: Center(
+                  child: busy
+                      ? SizedBox(
+                          width: 26,
+                          height: 26,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: fg))
+                      : Icon(LucideIcons.power, size: 28, color: fg),
+                ),
+              ),
+              Positioned(
+                right: 12,
+                bottom: 12,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tone,
+                    border: Border.all(color: AppColors.card, width: 2),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

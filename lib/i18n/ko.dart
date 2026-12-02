@@ -55,6 +55,8 @@ const Map<String, String> kKo = {
 
   // home
   'home.routeMode': '라우팅 모드',
+  'home.connect': '연결',
+  'home.disconnect': '연결 해제',
   'home.subscription': '구독',
   'home.subsSubtitle': 'Clash · sing-box · 일반 · 총 {n}개',
   'home.connections': '연결',

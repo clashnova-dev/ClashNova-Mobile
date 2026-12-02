@@ -50,6 +50,8 @@ const Map<String, String> kJa = {
   'chain.allAdded': 'すべてのノードが追加済みです',
 
   'home.routeMode': 'ルーティングモード',
+  'home.connect': '接続',
+  'home.disconnect': '切断',
   'home.subscription': 'サブスクリプション',
   'home.subsSubtitle': 'Clash · sing-box · 汎用 · 全 {n} 件',
   'home.connections': '接続',

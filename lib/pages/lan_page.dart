@@ -123,7 +123,7 @@ class _LanPageState extends State<LanPage> {
           if (Navigator.of(ctx).canPop()) Navigator.pop(ctx, false);
         });
         return AlertDialog(
-          backgroundColor: AppColors.card,
+          backgroundColor: AppColors.sheet,
           title: Text(t('lan.pairRequest')),
           content: Text('${t('lan.from')} ${req.peer.alias}\n${t('lan.pairDesc')}'),
           actions: [
@@ -156,7 +156,7 @@ class _LanPageState extends State<LanPage> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
+        backgroundColor: AppColors.sheet,
         title: Text(req.text != null
             ? t('lan.incomingText')
             : t('lan.incomingTitle')),
@@ -226,7 +226,7 @@ class _LanPageState extends State<LanPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
+        backgroundColor: AppColors.sheet,
         title: Text(t('lan.myQr')),
         // 固定宽度：AlertDialog 会对内容求 intrinsic 宽度，而 QrImageView
         // (CustomPaint) 不支持 intrinsic 尺寸，直接放会触发 RenderBox 未布局断言。
@@ -278,7 +278,7 @@ class _LanPageState extends State<LanPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.sheet,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -396,7 +396,7 @@ class _LanPageState extends State<LanPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
+        backgroundColor: AppColors.sheet,
         title: Text(t('lan.manualConnect')),
         content: TextField(
           controller: ctl,
@@ -440,7 +440,7 @@ class _LanPageState extends State<LanPage> {
     final t = AppScope.of(context).t;
     final svc = _svc;
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppColors.sheet,
       appBar: AppBar(
         title: Text(t('lan.title')),
         actions: [
@@ -526,8 +526,7 @@ class _LanPageState extends State<LanPage> {
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: AppColors.line)),
+          borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading: Icon(_deviceIcon(dev?.deviceType), color: AppColors.brandText),
         title: Text(tr.alias,
@@ -561,8 +560,7 @@ class _LanPageState extends State<LanPage> {
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: AppColors.line)),
+          borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading: Icon(_deviceIcon(d.deviceType), color: AppColors.muted),
         title: Text(d.alias, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -728,7 +726,7 @@ class _LanChatPageState extends State<LanChatPage> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         decoration: BoxDecoration(
-            color: AppColors.card,
+            color: AppColors.paper,
             border: Border(top: BorderSide(color: AppColors.line))),
         child: Row(children: [
           IconButton(
@@ -762,9 +760,9 @@ class _LanChatPageState extends State<LanChatPage> {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: (_online && !_sending) ? _sendText : null,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(LucideIcons.arrowUp, size: 20, color: Colors.white),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(LucideIcons.arrowUp, size: 20, color: AppColors.onBrand),
                 ),
               ),
             ),
@@ -785,13 +783,12 @@ class _LanChatPageState extends State<LanChatPage> {
             ? AppColors.card
             : (me ? AppColors.brand : AppColors.card),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.line),
       ),
       child: m.isFile
           ? _fileBody(m, t)
           : Text(m.text ?? '',
               style: TextStyle(
-                  fontSize: 14, color: me ? Colors.white : AppColors.ink)),
+                  fontSize: 14, color: me ? AppColors.onBrand : AppColors.ink)),
     );
     // 失败的发出消息：气泡左侧红色感叹号，点击重发（IM 风格）。重发若再失败会
     // 自动落一条新的失败气泡，无需额外提示。
@@ -853,8 +850,7 @@ class _LanChatPageState extends State<LanChatPage> {
         constraints: const BoxConstraints(maxWidth: 300),
         decoration: BoxDecoration(
             color: AppColors.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.line)),
+            borderRadius: BorderRadius.circular(14)),
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,

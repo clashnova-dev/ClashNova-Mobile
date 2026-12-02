@@ -49,5 +49,3 @@ app.*.map.json
 /third_party/sing_box/ios/sing_box/Frameworks/
 /third_party/sing_box/android/.gradle/
 /third_party/sing_box/android/build/
-
-release-artifacts/

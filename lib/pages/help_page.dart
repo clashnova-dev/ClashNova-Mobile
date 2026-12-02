@@ -52,10 +52,7 @@ class HelpPage extends StatelessWidget {
             ),
             Container(
               decoration: BoxDecoration(
-                color: AppColors.card,
-                border: Border.all(color: AppColors.line),
                 borderRadius: BorderRadius.circular(AppMetrics.radius),
-                boxShadow: AppColors.shadowCard,
               ),
               child: Column(
                 children: [

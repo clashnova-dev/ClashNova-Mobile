@@ -67,9 +67,12 @@ You'll need Flutter (the version is pinned by the `sdk` constraint in [pubspec.y
 ```sh
 flutter pub get
 flutter run --dart-define-from-file=.env                                               # debug on a connected device
-flutter build apk --release --dart-define-from-file=.env                               # Android
+flutter build apk --release --dart-define-from-file=.env                               # Android：arm64-v8a、armeabi-v7a、x86_64 各一份
+flutter build appbundle --release --dart-define-from-file=.env                         # Play 商店推荐，按设备下发单架构
 flutter build ipa --release --dart-define-from-file=.env --export-method development   # iOS
 ```
+
+体积主要来自每套 ABI 一份 `libbox.so`（约 55–60MB）。仓库里的发布构建会把 arm64-v8a、armeabi-v7a、x86_64 分开打包，不合成一个安装包。
 
 ### Configuration (.env)
 

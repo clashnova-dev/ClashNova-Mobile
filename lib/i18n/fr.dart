@@ -55,6 +55,8 @@ const Map<String, String> kFr = {
 
   // home
   'home.routeMode': 'Mode de routage',
+  'home.connect': 'Connecter',
+  'home.disconnect': 'Déconnecter',
   'home.subscription': 'Abonnements',
   'home.subsSubtitle': 'Clash · sing-box · générique · {n} au total',
   'home.connections': 'Connexions',

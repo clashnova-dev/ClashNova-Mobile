@@ -58,7 +58,7 @@ class _LoginPageState extends State<LoginPage> {
                       color: AppColors.brand,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(LucideIcons.plane, color: Colors.white, size: 22),
+                    child: Icon(LucideIcons.plane, color: AppColors.onBrand, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Text('ClashNova',
@@ -89,8 +89,8 @@ class _LoginPageState extends State<LoginPage> {
                   backgroundColor: AppColors.brand,
                 ),
                 child: _submitting
-                    ? const SizedBox(
-                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(
+                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.onBrand))
                     : Text(t('login.signIn')),
               ),
               const SizedBox(height: 10),
