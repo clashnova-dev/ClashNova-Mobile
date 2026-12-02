@@ -30,7 +30,7 @@ class ConnectionMachine {
   final Map<String, String> transitions;
 
   static Future<ConnectionMachine> load() async {
-    final file = File('${Directory.current.path}/../contracts/connection-state.vectors.json');
+    final file = _contractFile();
     final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
     final transitions = <String, String>{};
     for (final item in raw['transitions'] as List<dynamic>) {
@@ -38,6 +38,14 @@ class ConnectionMachine {
       transitions['${row['from']}|${row['event']}'] = row['to'] as String;
     }
     return ConnectionMachine(transitions);
+  }
+
+  /// Monorepo tests read the shared contract. The public app keeps a copy
+  /// inside the repository because that checkout has no parent contracts tree.
+  static File _contractFile() {
+    final shared = File('${Directory.current.path}/../contracts/connection-state.vectors.json');
+    if (shared.existsSync()) return shared;
+    return File('${Directory.current.path}/contracts/connection-state.vectors.json');
   }
 
   Phase reduce(Phase from, ConnEvent event) {
