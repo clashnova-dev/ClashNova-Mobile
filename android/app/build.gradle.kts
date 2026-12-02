@@ -30,15 +30,18 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Fat APK 默认会打进 arm64 + armeabi-v7a + x86_64（每套 libbox ~55–60MB）。
-        // 真机分发默认只留 arm64；模拟器或老 32 位机用 -PairportIncludeAbis=... 覆盖。
-        ndk {
-            abiFilters.clear()
-            abiFilters += (project.findProperty("airportIncludeAbis") as String?)
-                ?.split(',')
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?: listOf("arm64-v8a")
+        // 拆包时由 Flutter 的 splits 决定 ABI（arm64-v8a、armeabi-v7a、x86_64）。
+        // 这时再写 ndk.abiFilters，AGP 会直接拒绝配置。
+        // 不拆包时默认只留 arm64；模拟器或老 32 位机用 -PairportIncludeAbis=... 覆盖。
+        if ((project.findProperty("split-per-abi") as String?)?.toBoolean() != true) {
+            ndk {
+                abiFilters.clear()
+                abiFilters += (project.findProperty("airportIncludeAbis") as String?)
+                    ?.split(',')
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: listOf("arm64-v8a")
+            }
         }
     }
 
