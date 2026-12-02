@@ -88,3 +88,20 @@ dependencies {
 flutter {
     source = "../.."
 }
+
+// 打包命令没有 --split-per-abi 时，Flutter 结束后仍会找 app-release.apk。
+// 三个架构包已经生成后，放一个空文件让命令成功退出。收集脚本会删掉它，不会把它当安装包。
+tasks.configureEach {
+    if (name == "assembleRelease" && (project.findProperty("split-per-abi") as String?)?.toBoolean() == true) {
+        doLast {
+            val outDir = layout.buildDirectory.dir("outputs/flutter-apk").get().asFile
+            val splits = listOf("arm64-v8a", "armeabi-v7a", "x86_64").map { abi ->
+                outDir.resolve("app-$abi-release.apk")
+            }
+            check(splits.all { it.isFile && it.length() > 0L }) {
+                "Expected one release APK for each ABI in ${outDir.path}"
+            }
+            outDir.resolve("app-release.apk").writeBytes(ByteArray(0))
+        }
+    }
+}

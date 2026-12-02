@@ -16,6 +16,8 @@ version, code = re.search(r'^version: (\d+\.\d+\.\d+)\+(\d+)', (root/'pubspec.ya
 apk_dir = root/'build/app/outputs/flutter-apk'
 abis = ('arm64-v8a', 'armeabi-v7a', 'x86_64')
 universal = apk_dir/'app-release.apk'
+if universal.is_file() and universal.stat().st_size == 0:
+    universal.unlink()
 assert not universal.exists(), 'Combined APK must not be built'
 apks = [(abi, apk_dir/f'app-{abi}-release.apk') for abi in abis]
 missing = [str(path.name) for abi, path in apks if not path.is_file()]
