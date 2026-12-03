@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sing_box/sing_box.dart';
 import 'package:yaml/yaml.dart';
 import 'security.dart';
+import 'subscription_profile.dart';
+import 'clash_profile.dart';
 
 /// Turns raw subscription content into sing-box outbound objects.
 ///
@@ -13,10 +15,131 @@ import 'security.dart';
 /// detects a Clash document and converts its `proxies:` into sing-box outbounds
 /// before handing anything over.
 ///
-/// Everything is best effort: unknown proxy types and malformed entries are
-/// skipped rather than failing the whole import, mirroring how mainstream
-/// clients degrade.
+/// parse 保留旧的节点解析 API；实际导入使用 loadProfile/parseProfile，
+/// 保存完整规则和策略组，无法保留语义时明确报错，不静默退化成节点列表。
 abstract final class SubscriptionParser {
+  /// 完整配置入口；不能用节点列表替代规则/策略组后再保存。
+  static Map<String, dynamic> parseProfile(String content) {
+    validateSubscriptionSize(content);
+    final trimmed = content.replaceAll('\uFEFF', '').trim();
+    if (trimmed.startsWith('{')) {
+      final value = jsonDecode(trimmed);
+      if (value is Map && value['proxies'] is List) {
+        return preserveClashProfile(
+          Map<String, dynamic>.from(value),
+          _parseClash(trimmed),
+        );
+      }
+      if (value is Map && value['outbounds'] is List) {
+        return validateSubscriptionProfile(Map<String, dynamic>.from(value));
+      }
+    }
+    if (_looksLikeClash(trimmed)) {
+      final source = (_plain(loadYaml(trimmed)) as Map).cast<String, dynamic>();
+      final nodes = _parseClash(trimmed);
+      return preserveClashProfile(source, nodes);
+    }
+    return validateSubscriptionProfile({'outbounds': parse(content)});
+  }
+
+  /// provider 在导入/刷新时展开并随完整配置缓存，重启无需重新下载。
+  static Future<Map<String, dynamic>> loadProfile(
+    String content,
+    Future<String> Function(String url, Map<String, String> headers) fetch,
+  ) async {
+    validateSubscriptionSize(content);
+    dynamic value;
+    try {
+      value = _plain(loadYaml(content));
+    } catch (_) {
+      return parseProfile(content);
+    }
+    if (value is! Map ||
+        (!value.containsKey('proxy-providers') &&
+            !value.containsKey('rule-providers'))) {
+      return parseProfile(content);
+    }
+    final source = value.cast<String, dynamic>();
+    final proxyProviders = source['proxy-providers'] as Map? ?? {};
+    final ruleProviders = source['rule-providers'] as Map? ?? {};
+    if (proxyProviders.length + ruleProviders.length > 32) {
+      throw const MobileSecurityException('msg.subscriptionTooLarge');
+    }
+    var total = content.length;
+    Future<dynamic> payload(Map p) async {
+      if (p['payload'] != null) return p['payload'];
+      if (p['type'] != 'http' || p['url'] is! String) {
+        throw const FormatException('仅支持远程 HTTP 或内联 provider');
+      }
+      final headers = <String, String>{};
+      for (final entry in (p['header'] as Map? ?? {}).entries) {
+        final raw = entry.value;
+        headers[entry.key.toString()] = raw is List
+            ? raw.join(', ')
+            : raw.toString();
+      }
+      final body = await fetch(p['url'], headers);
+      validateSubscriptionSize(body);
+      total += body.length;
+      if (total > maxSubscriptionBytes) {
+        throw const MobileSecurityException('msg.subscriptionTooLarge');
+      }
+      if (p['format'] == 'mrs' || p['format'] == 'binary') {
+        throw const FormatException('该 Clash provider 二进制格式尚不支持，请使用 YAML/text');
+      }
+      if (p['format'] == 'text') {
+        return body
+            .split(RegExp(r'\r?\n'))
+            .where((l) => l.trim().isNotEmpty && !l.trim().startsWith('#'))
+            .toList();
+      }
+      final parsed = _plain(loadYaml(body));
+      return parsed is Map ? (parsed['payload'] ?? parsed['proxies']) : parsed;
+    }
+
+    final providerNames = <String, List<String>>{};
+    final proxies = <dynamic>[...(source['proxies'] as List? ?? [])];
+    for (final entry in proxyProviders.entries) {
+      final data = await payload(entry.value as Map);
+      if (data is! List || data.any((n) => n is! Map)) {
+        throw const FormatException('无效节点 provider');
+      }
+      proxies.addAll(data);
+      providerNames[entry.key.toString()] = data
+          .map((n) => n['name'] as String)
+          .toList();
+    }
+    source['proxies'] = proxies;
+    for (final group in (source['proxy-groups'] as List? ?? []).cast<Map>()) {
+      final uses =
+          group['include-all'] == true || group['include-all-providers'] == true
+          ? providerNames.keys.toList()
+          : (group['use'] as List? ?? []).cast<String>();
+      final names = <String>[
+        ...(group['proxies'] as List? ?? []).cast<String>(),
+      ];
+      for (final name in uses) {
+        if (!providerNames.containsKey(name)) {
+          throw FormatException('节点 provider 不存在：$name');
+        }
+        names.addAll(
+          providerNames[name]!.where(
+            (n) =>
+                group['filter'] is! String ||
+                RegExp(group['filter']).hasMatch(n),
+          ),
+        );
+      }
+      group['proxies'] = names.toSet().toList();
+      group.remove('use');
+    }
+    for (final p in ruleProviders.values.cast<Map>()) {
+      p['payload'] = await payload(p);
+    }
+    source.remove('proxy-providers');
+    return parseProfile(jsonEncode(source));
+  }
+
   /// Parse [content] into outbound objects (ready for
   /// `SingBoxConfigBuilder` / `connect`). Returns an empty list when nothing
   /// usable is found.
@@ -36,9 +159,9 @@ abstract final class SubscriptionParser {
     }
 
     try {
-      final outbounds = SingBoxShareLink.parseSubscription(content)
-          .map((o) => o.json)
-          .toList();
+      final outbounds = SingBoxShareLink.parseSubscription(
+        content,
+      ).map((o) => o.json).toList();
       validateProxyOutbounds(outbounds);
       return outbounds;
     } on MobileSecurityException {
@@ -52,8 +175,10 @@ abstract final class SubscriptionParser {
   static bool _looksLikeClash(String s) {
     if (s.startsWith('{') || s.startsWith('[')) return false; // JSON
     // A base64 blob is a single run without a YAML mapping colon.
-    final hasProxiesKey =
-        RegExp(r'^\s*proxies\s*:', multiLine: true).hasMatch(s);
+    final hasProxiesKey = RegExp(
+      r'^\s*proxies\s*:',
+      multiLine: true,
+    ).hasMatch(s);
     return hasProxiesKey;
   }
 
@@ -76,7 +201,10 @@ abstract final class SubscriptionParser {
       if (p is! Map) continue;
       final ob = _clashProxyToOutbound(p.cast<String, dynamic>());
       if (ob == null) continue;
-      ob['tag'] = _uniqueTag((ob['tag'] as String?) ?? ob['type'] as String, seen);
+      ob['tag'] = _uniqueTag(
+        (ob['tag'] as String?) ?? ob['type'] as String,
+        seen,
+      );
       result.add(ob);
     }
     return result;
@@ -102,10 +230,10 @@ abstract final class SubscriptionParser {
     if (server.isEmpty || port == null) return null;
 
     Map<String, dynamic> base() => {
-          'tag': name,
-          'server': server,
-          'server_port': port,
-        };
+      'tag': name,
+      'server': server,
+      'server_port': port,
+    };
 
     switch (type) {
       case 'ss':
@@ -166,7 +294,8 @@ abstract final class SubscriptionParser {
         return o;
       case 'socks5':
       case 'socks':
-        final o = base()..['type'] = 'socks';
+        final o = base()..['type'] = m['tls'] == true ? 'socks-tls' : 'socks';
+        if (m['tls'] == true) _applyTls(o, m, defaultOn: true);
         if (m['username'] != null) o['username'] = m['username'].toString();
         if (m['password'] != null) o['password'] = m['password'].toString();
         return o;
@@ -193,8 +322,7 @@ abstract final class SubscriptionParser {
       final mode = (opts['mode'] ?? 'http').toString();
       final host = (opts['host'] ?? '').toString();
       o['plugin'] = 'obfs-local';
-      o['plugin_opts'] =
-          'obfs=$mode${host.isEmpty ? '' : ';obfs-host=$host'}';
+      o['plugin_opts'] = 'obfs=$mode${host.isEmpty ? '' : ';obfs-host=$host'}';
     } else if ((plugin == 'v2ray-plugin') && opts is Map) {
       final mode = (opts['mode'] ?? 'websocket').toString();
       final host = (opts['host'] ?? '').toString();
@@ -218,8 +346,7 @@ abstract final class SubscriptionParser {
     final on = m['tls'] == true || defaultOn;
     if (!on) return;
     final tls = <String, dynamic>{'enabled': true};
-    final sni =
-        (m['servername'] ?? m['sni'] ?? m['server'] ?? '').toString();
+    final sni = (m['servername'] ?? m['sni'] ?? m['server'] ?? '').toString();
     if (sni.isNotEmpty) tls['server_name'] = sni;
     if (m['skip-cert-verify'] == true) tls['insecure'] = true;
     final alpn = _plain(m['alpn']);
@@ -312,6 +439,7 @@ abstract final class SubscriptionParser {
       if (value is YamlScalar) return value.value;
       return value;
     }
+
     return walk(node, 0);
   }
 }

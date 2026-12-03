@@ -35,6 +35,7 @@ void validateProxyOutbounds(List<Map<String, dynamic>> outbounds) {
     'anytls',
     'shadowtls',
     'socks',
+    'socks-tls',
     'http',
     'ssh',
     'wireguard',

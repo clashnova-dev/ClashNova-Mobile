@@ -18,7 +18,7 @@ class SingBoxRuntimeInfo {
     );
   }
 
-  /// Version of the bundled sing-box core, e.g. `1.14.4`.
+  /// Version of the bundled sing-box core, e.g. `1.15.0-alpha.16`.
   final String singBoxVersion;
 
   /// Tunnel status at initialization time.

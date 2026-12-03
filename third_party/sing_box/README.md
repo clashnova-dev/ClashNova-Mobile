@@ -3,7 +3,7 @@
 [![pub package](https://img.shields.io/pub/v/sing_box.svg)](https://pub.dev/packages/sing_box)
 [![likes](https://img.shields.io/pub/likes/sing_box)](https://pub.dev/packages/sing_box/score)
 [![platform](https://img.shields.io/badge/platform-android%20%7C%20ios-blue)](#platform-support)
-[![sing-box](https://img.shields.io/badge/sing--box-1.14.4-informational)](https://github.com/SagerNet/sing-box)
+[![sing-box](https://img.shields.io/badge/sing--box-1.15.0-alpha.16-informational)](https://github.com/SagerNet/sing-box)
 [![license](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](#license)
 
 A Flutter VPN plugin powered by [sing-box](https://sing-box.sagernet.org), the
@@ -66,7 +66,7 @@ SingBox.instance.watchConnectionStats().listen((s) => print('↓ ${s.downloadSpe
 | Quick Settings tile | ✅ (Android 7+, add prompt on 13+) | – |
 | Simulator / emulator | Emulator: full support | Simulator: UI only, Network Extensions do not run |
 
-The bundled core is **sing-box 1.14.4** built with `with_gvisor`, `with_quic`,
+The bundled core is **sing-box 1.15.0-alpha.16** built with `with_gvisor`, `with_quic`,
 `with_wireguard`, `with_utls`, `with_clash_api` (Apple adds `with_dhcp` and
 `with_low_memory`). Tailscale, naive and other heavy components are not
 included; see [Building libbox](#building-libbox-yourself).

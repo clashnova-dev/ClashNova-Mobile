@@ -18,6 +18,7 @@ import 'core/lan/lan_service.dart';
 import 'core/lan/lan_storage.dart';
 import 'core/subscription_parser.dart';
 import 'core/subscription_store.dart';
+import 'core/subscription_profile.dart';
 import 'env.dart';
 import 'i18n.dart';
 import 'mobile_config.dart';
@@ -31,10 +32,14 @@ class ExternalSub {
     required this.name,
     required this.url,
     this.outbounds = const [],
+    this.profile,
     this.updatedAt,
   });
 
   factory ExternalSub.fromJson(Map<String, dynamic> json) => ExternalSub(
+        profile: json['profile'] is Map
+            ? Map<String, dynamic>.from(json['profile'])
+            : null,
         name: json['name'] as String? ?? '',
         url: json['url'] as String? ?? '',
         outbounds: (json['outbounds'] as List<dynamic>? ?? const [])
@@ -51,6 +56,7 @@ class ExternalSub {
 
   /// Parsed sing-box outbound objects (one per node).
   final List<Map<String, dynamic>> outbounds;
+  final Map<String, dynamic>? profile;
   final DateTime? updatedAt;
 
   String get key => 'ext:$url';
@@ -59,12 +65,14 @@ class ExternalSub {
   ExternalSub copyWith({
     String? name,
     List<Map<String, dynamic>>? outbounds,
+    Map<String, dynamic>? profile,
     DateTime? updatedAt,
   }) =>
       ExternalSub(
         name: name ?? this.name,
         url: url,
         outbounds: outbounds ?? this.outbounds,
+        profile: profile ?? this.profile,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -72,6 +80,7 @@ class ExternalSub {
         'name': name,
         'url': url,
         'outbounds': outbounds,
+        if (profile != null) 'profile': profile,
         'updatedAt': updatedAt?.toIso8601String(),
       };
 }
@@ -116,7 +125,9 @@ class NodeView {
   /// protocol abbreviation for external ones.
   String get chipCode {
     final r = (region ?? '').trim();
-    if (r.isNotEmpty) return r.substring(0, r.length >= 2 ? 2 : 1).toUpperCase();
+    if (r.isNotEmpty) {
+      return r.substring(0, r.length >= 2 ? 2 : 1).toUpperCase();
+    }
     const abbr = {
       'shadowsocks': 'SS',
       'vmess': 'VM',
@@ -465,7 +476,9 @@ class AppState extends ChangeNotifier {
   Future<void> login(String base, String mail, String password) async {
     try {
       final uri = MobileHttp.validateUri(Uri.parse(base.trim()));
-      if (uri.hasQuery) throw const MobileSecurityException('msg.httpsRequired');
+      if (uri.hasQuery) {
+        throw const MobileSecurityException('msg.httpsRequired');
+      }
       // Never send the previous account's bearer token to a new login host.
       _access = '';
       subscriptions = [];
@@ -687,19 +700,23 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> selectNode(String id) async {
+    final previous = selectedNodeId;
     selectedNodeId = id;
     notifyListeners();
-    _savePrefs();
     if (connected) {
       final tag = selectedTag;
       if (tag != null) {
         try {
           await _core.select(tag);
-        } catch (_) {
-          // selector may not contain this tag; ignore and keep current.
+        } catch (e) {
+          selectedNodeId = previous;
+          _set(() => message = _safeError(e));
         }
+      } else {
+        await reconnect();
       }
     }
+    await _savePrefs();
   }
 
   /// The active node list, ordered per [nodeSort]. Untested / failed nodes sink
@@ -846,6 +863,21 @@ class AppState extends ChangeNotifier {
     await refreshExternalSub(sub.key);
   }
 
+  Future<Map<String, dynamic>> _loadSubscriptionProfile(String content) =>
+      SubscriptionParser.loadProfile(content, (url, headers) async {
+        final response = await _transport.request(
+          Uri.parse(url),
+          subscription: true,
+          headers: headers,
+        );
+        if (response.statusCode != 200) {
+          throw StateError(
+            t('msg.downloadFailed', {'code': '${response.statusCode}'}),
+          );
+        }
+        return response.body;
+      });
+
   /// Fetch an external subscription and parse it into nodes.
   Future<void> refreshExternalSub(String key) async {
     final idx = externalSubs.indexWhere((e) => e.key == key);
@@ -859,12 +891,16 @@ class AppState extends ChangeNotifier {
       if (resp.statusCode != 200) {
         throw StateError(t('msg.downloadFailed', {'code': '${resp.statusCode}'}));
       }
-      final outs = await compute(SubscriptionParser.parse, resp.body);
+      final profile = await _loadSubscriptionProfile(resp.body);
+      if (coreReady) await _core.validateProfile(profile);
+      final outs = profileNodes(profile);
+      if (outs.isEmpty) throw StateError(t('msg.noNodesInSub'));
       // Re-locate by key: the list may have changed during the await.
       final at = externalSubs.indexWhere((e) => e.key == key);
       if (at >= 0) {
         final updated = externalSubs[at].copyWith(
           outbounds: outs,
+          profile: profile,
           updatedAt: DateTime.now(),
         );
         externalSubs = [...externalSubs]..[at] = updated;
@@ -910,7 +946,7 @@ class AppState extends ChangeNotifier {
           {
             'name': e.name,
             'url': e.url,
-            'content': jsonEncode({'outbounds': e.outbounds}),
+            'content': jsonEncode(e.profile ?? {'outbounds': e.outbounds}),
           },
       ],
       'sel': {
@@ -939,14 +975,18 @@ class AppState extends ChangeNotifier {
       final name = (s['name'] as String?)?.trim().isNotEmpty == true
           ? (s['name'] as String).trim()
           : (url.isEmpty ? 'sub' : url);
+      Map<String, dynamic> profile;
       List<Map<String, dynamic>> outs;
       try {
-        outs = await compute(SubscriptionParser.parse, content);
+        profile = await compute(SubscriptionParser.parseProfile, content);
+        if (coreReady) await _core.validateProfile(profile);
+        outs = profileNodes(profile);
       } catch (_) {
         continue; // 跳过无法解析的订阅
       }
       byUrl[url] =
-          ExternalSub(name: name, url: url, outbounds: outs, updatedAt: DateTime.now());
+          ExternalSub(name: name, url: url, outbounds: outs,
+        profile: profile, updatedAt: DateTime.now());
       count++;
     }
     externalSubs = byUrl.values.toList();
@@ -1060,7 +1100,8 @@ class AppState extends ChangeNotifier {
       message = t('msg.preparing', {'name': sub.name});
     });
     try {
-      final outbounds = await _resolveOutbounds(sub);
+      final profile = await _resolveProfile(sub);
+      final outbounds = profileNodes(profile);
       if (outbounds.isEmpty) {
         // Guard: never bring up the tunnel with no usable node — that just
         // leaves the device with no internet.
@@ -1070,7 +1111,11 @@ class AppState extends ChangeNotifier {
       // the chain's exit; otherwise fall back to the single selected node.
       final exitTag = _applyChain(outbounds);
       _set(() => message = t('msg.requestingVpn'));
-      await _core.connectOutbounds(outbounds, selectedTag: exitTag ?? selectedTag);
+      final overrides = {for (final o in outbounds) o['tag']: o};
+      profile['outbounds'] = [
+        for (final o in profile['outbounds'] as List) overrides[o['tag']] ?? o,
+      ];
+      await _core.connectProfile(profile, selectedTag: exitTag ?? selectedTag);
     } catch (e) {
       _set(() {
         phase = Phase.failed;
@@ -1083,10 +1128,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Produce the node outbounds for [sub]: download + extract for an airport
-  /// plan, or the cached/parsed outbounds for an external subscription
-  /// (fetching once if the cache is empty).
-  Future<List<Map<String, dynamic>>> _resolveOutbounds(SubSource sub) async {
+  /// 获取完整订阅配置。旧版本只缓存节点，需要刷新一次才能恢复原始规则。
+  Future<Map<String, dynamic>> _resolveProfile(SubSource sub) async {
     if (sub.kind == 'airport') {
       final uri = resolveSubscriptionURL(sub.url, baseUrl);
       final response = await _transport.request(uri, subscription: true,
@@ -1095,19 +1138,20 @@ class AppState extends ChangeNotifier {
         throw StateError(t('msg.subDownloadFailed', {'code': '${response.statusCode}'}));
       }
       try {
-        return extractProxyOutbounds(jsonDecode(response.body) as Map<String, dynamic>);
+        return await _loadSubscriptionProfile(response.body);
       } on StateError {
         throw StateError(t('msg.noNodesInSub'));
       }
     }
     var e = externalSubs.where((x) => x.url == sub.url).firstOrNull;
-    if (e == null) return const [];
-    if (e.outbounds.isEmpty) {
+    if (e == null) throw StateError(t('msg.noNodesInSub'));
+    if (e.outbounds.isEmpty || e.profile == null) {
       _set(() => message = t('msg.refreshingSub', {'name': e!.name}));
       await refreshExternalSub(e.key);
       e = externalSubs.where((x) => x.url == sub.url).firstOrNull;
     }
-    return e?.outbounds ?? const [];
+    if (e?.profile == null) throw StateError(t('msg.noNodesInSub'));
+    return jsonDecode(jsonEncode(e!.profile)) as Map<String, dynamic>;
   }
 
   Future<void> closeConnection(String id) => _core.closeConnection(id);

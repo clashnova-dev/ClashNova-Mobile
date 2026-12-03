@@ -14,6 +14,12 @@ module SingBoxLibbox
       pin = File.expand_path('../../../native/' + name, dir)
       raise 'Native dependency pins changed; rerun python3 scripts/prepare-libbox.py apple' unless Digest::SHA256.file(pin).hexdigest == record[key]
     end
+    extensions = %w[clash_resolve.go compat_group.go rule_cache.go socks_tls.go].map do |name|
+      path = File.expand_path('../../../../airport-client/core/' + name, dir)
+      "\"#{name}\": \"#{Digest::SHA256.file(path).hexdigest}\""
+    end
+    manifest = '{' + extensions.join(', ') + '}'
+    raise 'Native subscription extensions changed; rerun python3 scripts/prepare-libbox.py apple' unless Digest::SHA256.hexdigest(manifest) == record['extensionsSHA256']
     destination = File.join(dir, FRAMEWORK)
     FileUtils.mkdir_p(File.dirname(destination))
     FileUtils.rm_rf(destination)

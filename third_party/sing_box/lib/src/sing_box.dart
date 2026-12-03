@@ -245,7 +245,7 @@ class SingBox {
   /// Returns the operating system name and version, e.g. `Android 15`.
   Future<String?> getPlatformVersion() => _platform.getPlatformVersion();
 
-  /// Returns the version of the bundled sing-box core, e.g. `1.14.4`.
+  /// Returns the version of the bundled sing-box core, e.g. `1.15.0-alpha.16`.
   Future<String> getSingBoxVersion() async {
     final cached = _runtimeInfo?.singBoxVersion;
     if (cached != null && cached.isNotEmpty) return cached;

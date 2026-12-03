@@ -6,11 +6,13 @@ import '../connection.dart';
 import 'latency.dart';
 import 'security.dart';
 import 'subscription_parser.dart';
+import 'subscription_profile.dart';
 
 /// Thin wrapper over the `sing_box` plugin: tunnel control + state/stats/logs
 /// streams, and mapping of the plugin status to the shared [Phase] machine.
 class SingBoxCore {
   final SingBox _sb = SingBox.instance;
+  MobileProfile? _profile;
 
   /// App Group and Packet Tunnel bundle id shared with the iOS Network
   /// Extension (see `ios/PacketTunnel/*`, scaffolded by the plugin's
@@ -18,17 +20,18 @@ class SingBoxCore {
   /// (`group.<bundle>` / `<bundle>.PacketTunnel`) but are stated explicitly so
   /// the app<->extension contract is visible in one place.
   static const String iosAppGroup = 'group.dev.airport.airportMobile';
-  static const String iosTunnelBundleId = 'dev.airport.airportMobile.PacketTunnel';
+  static const String iosTunnelBundleId =
+      'dev.airport.airportMobile.PacketTunnel';
 
   Future<void> initialize() => _sb.initialize(
-        const SingBoxOptions(
-          ios: SingBoxIosOptions(
-            appGroup: iosAppGroup,
-            tunnelBundleIdentifier: iosTunnelBundleId,
-            profileName: 'ClashNova',
-          ),
-        ),
-      );
+    const SingBoxOptions(
+      ios: SingBoxIosOptions(
+        appGroup: iosAppGroup,
+        tunnelBundleIdentifier: iosTunnelBundleId,
+        profileName: 'ClashNova',
+      ),
+    ),
+  );
 
   bool get isConnected => _sb.isConnected;
   SingBoxConnectionStatus get status => _sb.status;
@@ -68,19 +71,47 @@ class SingBoxCore {
     String? selectedTag,
   }) {
     validateProxyOutbounds(outbounds);
-    return _sb.connect(jsonEncode(outbounds), selectedTag: selectedTag);
+    return connectProfile({'outbounds': outbounds}, selectedTag: selectedTag);
   }
 
-  /// Connect with one or more share links / a base64 subscription (external
-  /// generic subscription in local mode).
+  Future<void> validateProfile(Map<String, dynamic> config) async {
+    final profile = buildMobileProfile(
+      config,
+      options: _sb.configOptions,
+      rules: await _sb.getRoutingRules(),
+    );
+    await _sb.checkConfig(jsonEncode(profile.config));
+  }
+
+  Future<void> connectProfile(
+    Map<String, dynamic> config, {
+    String? selectedTag,
+  }) async {
+    final prepared = buildMobileProfile(
+      config,
+      selectedTag: selectedTag,
+      options: _sb.configOptions,
+      rules: await _sb.getRoutingRules(),
+    );
+    await _sb.connect(jsonEncode(prepared.config), applyRules: false);
+    _profile = prepared;
+  }
+
   Future<void> connectShareLinks(String links) =>
-      connectOutbounds(SubscriptionParser.parse(links));
+      connectProfile(SubscriptionParser.parseProfile(links));
+  Future<void> disconnect() async {
+    await _sb.disconnect();
+    _profile = null;
+  }
 
-  Future<void> disconnect() => _sb.disconnect();
-
-  /// Instant server switch inside the running selector group (no reconnect).
-  Future<void> select(String outboundTag) =>
-      _sb.selectOutbound(SingBoxConfigBuilder.proxyTag, outboundTag);
+  Future<void> select(String outboundTag) async {
+    final profile = _profile;
+    if (profile == null) throw StateError('No active subscription');
+    final changes = profile.select(outboundTag);
+    for (final (selector, member) in changes) {
+      await _sb.selectOutbound(selector, member);
+    }
+  }
 
   /// Measure each [tags] outbound through the running tunnel. Hysteria2 and TUIC
   /// only answer UDP, so a TCP handshake to their port cannot succeed.
@@ -110,7 +141,9 @@ class SingBoxCore {
       var started = false;
       if (pending.length > 1) {
         try {
-          await _sb.urlTest(SingBoxConfigBuilder.autoTag);
+          await _sb.urlTest(
+            _profile?.autoSelector ?? SingBoxConfigBuilder.autoTag,
+          );
           started = true;
         } catch (_) {
           for (final tag in pending.toList()) {

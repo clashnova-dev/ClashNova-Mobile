@@ -7,6 +7,38 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test(
+    'provider redirects keep user agent but do not forward authentication',
+    () async {
+      final seen = <http.Request>[];
+      final transport = MobileHttp(
+        clientFactory: () => MockClient((request) async {
+          seen.add(request);
+          return seen.length == 1
+              ? http.Response(
+                  '',
+                  302,
+                  headers: {'location': 'https://cdn.example/provider'},
+                )
+              : http.Response('proxies: []', 200);
+        }),
+      );
+      await transport.request(
+        Uri.parse('https://origin.example/provider'),
+        subscription: true,
+        headers: {
+          'Authorization': 'Bearer fixture',
+          'X-Token': 'fixture',
+          'User-Agent': 'ClashNova',
+        },
+      );
+      expect(seen[0].headers['Authorization'], 'Bearer fixture');
+      expect(seen[1].headers.containsKey('Authorization'), isFalse);
+      expect(seen[1].headers.containsKey('X-Token'), isFalse);
+      expect(seen[1].headers['User-Agent'], 'ClashNova');
+    },
+  );
+
   test('release URLs require HTTPS without credentials or fragments', () {
     for (final value in [
       'http://example.com/sub',

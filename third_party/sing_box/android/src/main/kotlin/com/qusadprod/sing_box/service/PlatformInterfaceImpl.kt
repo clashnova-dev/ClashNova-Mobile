@@ -203,6 +203,14 @@ internal class PlatformInterfaceImpl(private val service: SingBoxVpnService) : P
 
     override fun createBridge(options: BridgeOptions?): BridgeSession = unsupported("bridge")
 
+    // 普通 VpnService 不提供 root 自动重定向，继续由 VPN 接管流量。
+    override fun usePlatformAutoRedirect(): Boolean = false
+
+    override fun createAutoRedirect(
+        options: ByteArray?,
+        handler: io.nekohasekai.libbox.AutoRedirectHandler?,
+    ): io.nekohasekai.libbox.AutoRedirectSession = unsupported("platform auto redirect")
+
     private fun unsupported(feature: String): Nothing = error("android: $feature is not supported by sing_box")
 
     private fun InterfaceAddress.toPrefix(): String = if (address is Inet6Address) {

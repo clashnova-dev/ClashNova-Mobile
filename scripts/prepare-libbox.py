@@ -2,7 +2,9 @@
 """Build reviewed libbox bindings; requires Go, Android SDK/NDK/JDK or Xcode.
 
 The source archive is verified by Go's module checksum database and source.json.
-Only the pinned native/go.mod and go.sum replace upstream dependency versions.
+Pinned native/go.mod and go.sum replace upstream dependency versions.
+Desktop subscription extensions are copied from the reviewed workspace sources;
+their SHA-256 manifest is verified again by the Android and iOS package builds.
 Artifacts are local build output, never fetched from an old binary release.
 """
 import argparse
@@ -22,6 +24,31 @@ TAGS = 'with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinknam
 
 def run(args, cwd, env):
     subprocess.run([str(x) for x in args], cwd=cwd, env=env, check=True)
+
+
+def install_extensions(source):
+    # 复用桌面内核同一份实现，避免移动端把 fallback/load-balance 降级为 urltest。
+    core = ROOT.parent / 'airport-client/core'
+    hashes = {}
+    for name, package, directory in [('compat_group.go', 'include', 'include'),
+                                      ('socks_tls.go', 'include', 'include'),
+                                      ('clash_resolve.go', 'box', ''),
+                                      ('rule_cache.go', 'box', '')]:
+        content = (core / name).read_text()
+        hashes[name] = hashlib.sha256(content.encode()).hexdigest()
+        (source / directory / ('clashnova_' + name)).write_text(content.replace('package main', 'package ' + package, 1))
+    def replace_once(path, old, new):
+        path = source / path
+        content = path.read_text()
+        if content.count(old) != 1:
+            raise RuntimeError('upstream extension hook changed: ' + str(path))
+        path.chmod(0o600)
+        path.write_text(content.replace(old, new, 1))
+    replace_once('include/registry.go', 'registry := outbound.NewRegistry()',
+                 'registry := outbound.NewRegistry()\n\tregisterCompatGroups(registry)\n\tregisterSocksTLS(registry)')
+    replace_once('box.go', 'return &Box{',
+                 'if err := installClashResolve(ctx, router, options.Route); err != nil { return nil, err }\n\tisolateRuleCache(ctx)\n\treturn &Box{')
+    return hashes
 
 
 def main():
@@ -46,6 +73,7 @@ def main():
     shutil.copytree(module['Dir'], source)
     for directory, _, _ in os.walk(source):
         Path(directory).chmod(0o755)
+    extensions = install_extensions(source)
     for name in ['go.mod', 'go.sum']:
         (source / name).chmod(0o600)
         shutil.copyfile(ROOT / 'native' / name, source / name)
@@ -87,7 +115,7 @@ def main():
         if destination.exists():
             shutil.rmtree(destination)
         shutil.copytree(artifact, destination)
-    record = {**PINS,
+    record = {**PINS, 'extensionsSHA256': hashlib.sha256(json.dumps(extensions, sort_keys=True).encode()).hexdigest(),
         'goModSHA256': hashlib.sha256((ROOT / 'native/go.mod').read_bytes()).hexdigest(),
         'goSumSHA256': hashlib.sha256((ROOT / 'native/go.sum').read_bytes()).hexdigest(),
         'sourceSHA256': hashlib.sha256((ROOT / 'native/source.json').read_bytes()).hexdigest()}

@@ -367,6 +367,15 @@ final class SingBoxPlatformInterface: NSObject, LibboxPlatformInterfaceProtocol,
         throw Self.error("bridge is not supported on iOS")
     }
 
+    // iOS 使用 PacketTunnelProvider 接管流量，不提供平台自动重定向。
+    func usePlatformAutoRedirect() -> Bool {
+        false
+    }
+
+    func createAutoRedirect(_: Data?, handler _: LibboxAutoRedirectHandlerProtocol?) throws -> LibboxAutoRedirectSessionProtocol {
+        throw Self.error("platform auto redirect is not supported on iOS")
+    }
+
     func usePlatformShell() -> Bool {
         false
     }

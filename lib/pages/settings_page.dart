@@ -13,7 +13,7 @@ import 'nodes_page.dart';
 import 'subscriptions_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.2');
+const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.3');
 
 /// Open an external About-page link (repository, chat group) in the browser.
 void _openUrl(String url) {

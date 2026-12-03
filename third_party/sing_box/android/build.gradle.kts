@@ -257,10 +257,6 @@ class LibboxResolver(
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 }
 
-val libboxProperties = Properties().apply {
-    file("libbox.properties").inputStream().use { load(it) }
-}
-
 // Use the reviewed app-local build only; never fall back to the upstream AAR.
 val reviewedAar = rootProject.file("../build/libbox/libbox.aar")
 if (!reviewedAar.isFile) {
@@ -276,6 +272,19 @@ for ((name, key) in listOf("go.mod" to "goModSHA256", "go.sum" to "goSumSHA256",
     if (digest != buildRecord.getProperty(key)) {
         throw GradleException("Native dependency pins changed; rerun python3 scripts/prepare-libbox.py android")
     }
+}
+// Native subscription extensions must match the same reviewed sources as desktop.
+val extensionFiles = listOf("clash_resolve.go", "compat_group.go", "rule_cache.go", "socks_tls.go")
+val extensionManifest = extensionFiles.joinToString(", ", "{", "}") { name ->
+    val hash = MessageDigest.getInstance("SHA-256")
+        .digest(rootProject.file("../../airport-client/core/$name").readBytes())
+        .joinToString("") { "%02x".format(it) }
+    "\"$name\": \"$hash\""
+}
+val extensionHash = MessageDigest.getInstance("SHA-256").digest(extensionManifest.toByteArray())
+    .joinToString("") { "%02x".format(it) }
+if (extensionHash != buildRecord.getProperty("extensionsSHA256")) {
+    throw GradleException("Native subscription extensions changed; rerun python3 scripts/prepare-libbox.py android")
 }
 val reviewedProperties = Properties().apply {
     setProperty("version", "reviewed-local")

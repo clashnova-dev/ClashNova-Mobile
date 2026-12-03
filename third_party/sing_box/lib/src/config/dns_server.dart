@@ -193,19 +193,68 @@ abstract final class SingBoxDnsServer {
   /// an older core fails to start ("legacy DNS server formats ... removed")
   /// without this.
   static void migrateLegacyBlock(Map<String, dynamic> dns) {
+    dns.remove('independent_cache');
     final servers = dns['servers'];
     final fakeip = dns['fakeip'];
     final list = servers is List ? servers : null;
     final hasFakeipBlock = fakeip is Map;
-    final hasLegacy = list != null &&
-        list.any((s) => s is Map && s['address'] is String && s['type'] == null);
+    final hasLegacy =
+        list != null &&
+        list.any(
+          (s) => s is Map && s['address'] is String && s['type'] == null,
+        );
     if (!hasLegacy && !hasFakeipBlock) return;
     final v4 =
         (hasFakeipBlock ? fakeip['inet4_range'] : null) as String? ??
         '198.18.0.0/15';
     final v6 =
-        (hasFakeipBlock ? fakeip['inet6_range'] : null) as String? ?? 'fc00::/18';
+        (hasFakeipBlock ? fakeip['inet6_range'] : null) as String? ??
+        'fc00::/18';
     if (list != null) {
+      final rcodes = <String, String>{};
+      const codes = {
+        'success': 'NOERROR',
+        'format_error': 'FORMERR',
+        'server_failure': 'SERVFAIL',
+        'name_error': 'NXDOMAIN',
+        'not_implemented': 'NOTIMP',
+        'refused': 'REFUSED',
+      };
+      for (final (index, raw) in list.indexed) {
+        if (raw is Map &&
+            raw['type'] == null &&
+            raw['address'] is String &&
+            (raw['address'] as String).startsWith('rcode://')) {
+          final code =
+              codes[(raw['address'] as String).substring(8).toLowerCase()];
+          if (code == null) {
+            throw const FormatException('Unsupported DNS rcode');
+          }
+          rcodes[(raw['tag'] ?? '$index').toString()] = code;
+        }
+      }
+      if (rcodes.isNotEmpty) {
+        dns['rules'] = [
+          for (final raw in dns['rules'] as List? ?? [])
+            if (raw is Map && rcodes.containsKey(raw['server']))
+              {
+                ...Map<String, dynamic>.from(raw)..remove('server'),
+                'action': 'predefined',
+                'rcode': rcodes[raw['server']],
+              }
+            else
+              raw,
+        ];
+        final fallback =
+            dns['final'] ?? (list.isNotEmpty ? list.first['tag'] ?? '0' : '0');
+        if (rcodes.containsKey(fallback)) {
+          (dns['rules'] as List).add({
+            'action': 'predefined',
+            'rcode': rcodes[fallback],
+          });
+          dns.remove('final');
+        }
+      }
       final out = <Map<String, dynamic>>[];
       for (final raw in list) {
         if (raw is! Map) continue;
@@ -215,6 +264,7 @@ abstract final class SingBoxDnsServer {
           continue;
         }
         final address = (server['address'] as String?)?.trim() ?? '';
+        if (address.startsWith('rcode://')) continue;
         final tag =
             (server['tag'] is String && (server['tag'] as String).isNotEmpty)
             ? server['tag'] as String
@@ -244,7 +294,9 @@ abstract final class SingBoxDnsServer {
           detour: detour,
           domainResolver: resolver,
         );
-        if (converted == null) continue; // No 1.14 server equivalent: drop.
+        if (converted == null) {
+          throw const FormatException('Unsupported legacy DNS server');
+        }
         if (tag == null) converted.remove('tag');
         out.add(converted);
       }

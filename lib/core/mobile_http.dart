@@ -52,9 +52,10 @@ class MobileHttp {
     final client = _clientFactory();
     Future<http.Response> perform() async {
       var current = uri;
+      final effectiveHeaders = Map<String, String>.from(headers);
       for (var redirects = 0; ; redirects++) {
         final req = http.Request(method, current)..followRedirects = false;
-        req.headers.addAll(headers);
+        req.headers.addAll(effectiveHeaders);
         if (body != null) req.body = body;
         final response = await client.send(req);
         if (const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
@@ -69,6 +70,16 @@ class MobileHttp {
           final next = validateUri(current.resolve(location));
           if (!redirectAllowed(uri, next)) {
             throw const MobileSecurityException('msg.redirectRejected');
+          }
+          // provider 的认证头只能发送给原始站点，跨站跳转不转发订阅凭证。
+          if (next.origin != current.origin) {
+            effectiveHeaders.removeWhere(
+              (key, _) => !const {
+                'user-agent',
+                'accept',
+                'accept-encoding',
+              }.contains(key.toLowerCase()),
+            );
           }
           // Cancel rather than drain an untrusted, potentially endless body.
           await response.stream.listen((_) {}).cancel();
