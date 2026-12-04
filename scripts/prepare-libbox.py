@@ -27,13 +27,19 @@ def run(args, cwd, env):
 
 
 def install_extensions(source):
-    # 复用桌面内核同一份实现，避免移动端把 fallback/load-balance 降级为 urltest。
-    core = ROOT.parent / 'airport-client/core'
+    # 扩展随移动端仓库发布。在单仓里若桌面内核仍在旁边，内容必须一致。
+    core = ROOT / 'native/extensions'
+    sibling = ROOT.parent / 'airport-client/core'
+    names = [('compat_group.go', 'include', 'include'),
+             ('socks_tls.go', 'include', 'include'),
+             ('clash_resolve.go', 'box', ''),
+             ('rule_cache.go', 'box', '')]
+    if (sibling / 'compat_group.go').is_file():
+        for name, _, _ in names:
+            if (sibling / name).read_text() != (core / name).read_text():
+                raise RuntimeError(name + ' drifted from the desktop core')
     hashes = {}
-    for name, package, directory in [('compat_group.go', 'include', 'include'),
-                                      ('socks_tls.go', 'include', 'include'),
-                                      ('clash_resolve.go', 'box', ''),
-                                      ('rule_cache.go', 'box', '')]:
+    for name, package, directory in names:
         content = (core / name).read_text()
         hashes[name] = hashlib.sha256(content.encode()).hexdigest()
         (source / directory / ('clashnova_' + name)).write_text(content.replace('package main', 'package ' + package, 1))

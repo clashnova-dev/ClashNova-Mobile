@@ -277,7 +277,7 @@ for ((name, key) in listOf("go.mod" to "goModSHA256", "go.sum" to "goSumSHA256",
 val extensionFiles = listOf("clash_resolve.go", "compat_group.go", "rule_cache.go", "socks_tls.go")
 val extensionManifest = extensionFiles.joinToString(", ", "{", "}") { name ->
     val hash = MessageDigest.getInstance("SHA-256")
-        .digest(rootProject.file("../../airport-client/core/$name").readBytes())
+        .digest(rootProject.file("../native/extensions/$name").readBytes())
         .joinToString("") { "%02x".format(it) }
     "\"$name\": \"$hash\""
 }
