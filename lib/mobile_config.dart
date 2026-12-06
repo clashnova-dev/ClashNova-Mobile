@@ -1,3 +1,5 @@
+import 'core/security.dart';
+
 /// Extract the proxy node outbounds from a control-panel sing-box config.
 ///
 /// The `sing_box` plugin's config builder wraps raw outbounds with its own
@@ -8,7 +10,7 @@ List<Map<String, dynamic>> extractProxyOutbounds(Map<String, dynamic> source) {
   const builtin = {'direct', 'block', 'dns', 'selector', 'urltest'};
   final outbounds = source['outbounds'];
   if (outbounds is! List) {
-    throw StateError('订阅中没有可用节点');
+    throw const MobileConfigException('err.noUsableNodes');
   }
   final proxies = outbounds
       .whereType<Map>()
@@ -22,7 +24,7 @@ List<Map<String, dynamic>> extractProxyOutbounds(Map<String, dynamic> source) {
       })
       .toList();
   if (proxies.isEmpty) {
-    throw StateError('订阅中没有可用节点');
+    throw const MobileConfigException('err.noUsableNodes');
   }
   return proxies;
 }

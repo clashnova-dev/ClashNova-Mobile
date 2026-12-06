@@ -1,3 +1,4 @@
+import 'security.dart';
 import 'subscription_profile.dart';
 
 // 节点协议仍由既有解析器负责；这里单独保存策略关系和有序规则。
@@ -26,7 +27,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
   String target(String tag) {
     if (tag == 'DIRECT') return direct;
     if (tag == 'REJECT' || tag == 'REJECT-DROP') return block;
-    if (!tags.contains(tag)) throw FormatException('订阅策略引用不存在的节点：$tag');
+    if (!tags.contains(tag)) throw MobileConfigException('err.policyUnknownNode', {'tag': tag});
     return tag;
   }
 
@@ -38,10 +39,10 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
       'fallback',
       'load-balance',
     }.contains(kind)) {
-      throw FormatException('不支持的策略组：$kind');
+      throw MobileConfigException('err.unsupportedPolicyGroup', {'kind': '$kind'});
     }
     if ((group['use'] as List? ?? []).isNotEmpty) {
-      throw const FormatException('远程节点 provider 尚未加载');
+      throw const MobileConfigException('err.remoteProxyProviderNotLoaded');
     }
     for (final option in [
       'interface-name',
@@ -50,7 +51,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
       if (kind == 'select') ...['disable-udp', 'expected-status'],
     ]) {
       if (group[option] != null && group[option] != false) {
-        throw FormatException('不支持的策略选项：$option');
+        throw MobileConfigException('err.unsupportedPolicyOption', {'option': option});
       }
     }
     final collected = <String>[
@@ -71,7 +72,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
         .where((n) => !excluded.contains(n))
         .map(target)
         .toList();
-    if (converted.isEmpty) throw FormatException('空策略组：${group['name']}');
+    if (converted.isEmpty) throw MobileConfigException('err.emptyPolicyGroup', {'name': '${group['name']}'});
     final options = <String, dynamic>{};
     if (kind != 'select') {
       options['url'] = group['url'] ?? 'https://www.gstatic.com/generate_204';
@@ -137,7 +138,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
             '${field}_range': [value.replaceAll('-', ':')],
           };
         }
-        throw FormatException('无效端口规则：$value');
+        throw MobileConfigException('err.invalidPortRule', {'value': value});
       }
       return {
         field: [value],
@@ -148,7 +149,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
         return {'ip_is_private': true};
       }
       if (!RegExp(r'^[a-zA-Z0-9@!_-]+$').hasMatch(value)) {
-        throw const FormatException('无效地理规则');
+        throw const MobileConfigException('err.invalidGeoRule');
       }
       final tag = '${type.toLowerCase()}-${value.toLowerCase()}';
       if (geo.add(tag)) {
@@ -167,19 +168,19 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
     }
     if (type == 'RULE-SET') {
       if (!providers.containsKey(value)) {
-        throw FormatException('规则 provider 不存在：$value');
+        throw MobileConfigException('err.ruleProviderNotFound', {'value': value});
       }
       return {
         'rule_set': [value],
       };
     }
-    throw FormatException('不支持的规则：$type');
+    throw MobileConfigException('err.unsupportedRule', {'type': type});
   }
 
   for (final entry in providers.entries) {
     final p = entry.value as Map;
     if (p['payload'] is! List) {
-      throw const FormatException('远程规则 provider 尚未加载');
+      throw const MobileConfigException('err.remoteRuleProviderNotLoaded');
     }
     final behavior = p['behavior'] ?? 'classical';
     final entries = <Profile>[];
@@ -202,7 +203,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
         });
       } else {
         final parts = line.split(',');
-        if (parts.length < 2) throw const FormatException('无效规则 provider');
+        if (parts.length < 2) throw const MobileConfigException('err.invalidRuleProvider');
         entries.add(condition(parts[0], parts[1]));
       }
     }
@@ -210,11 +211,11 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
   }
   for (final line in (source['rules'] as List? ?? [])) {
     final parts = line.toString().split(',').map((p) => p.trim()).toList();
-    if (parts.length < 2) throw const FormatException('无效订阅规则');
+    if (parts.length < 2) throw const MobileConfigException('err.invalidSubscriptionRule');
     final finalRule = const {'MATCH', 'FINAL'}.contains(parts[0]);
-    if (!finalRule && parts.length < 3) throw const FormatException('无效订阅规则');
+    if (!finalRule && parts.length < 3) throw const MobileConfigException('err.invalidSubscriptionRule');
     if (parts.skip(finalRule ? 2 : 3).any((flag) => flag != 'no-resolve')) {
-      throw const FormatException('不支持的订阅规则选项');
+      throw const MobileConfigException('err.unsupportedSubscriptionRuleOption');
     }
     final destination = target(parts[finalRule ? 1 : 2]);
     if (!finalRule &&

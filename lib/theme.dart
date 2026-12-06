@@ -147,8 +147,11 @@ ThemeData buildAppTheme(Brightness brightness) {
         elevation: 0,
         minimumSize: const Size(0, 48),
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-        // The primary action is a pill; secondary controls keep a small radius.
-        shape: const StadiumBorder(),
+        // Filled buttons share the small radius with outlined ones; only the
+        // home connect button opts back into a pill (its own StadiumBorder).
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppMetrics.radiusBtn),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(

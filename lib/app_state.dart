@@ -172,6 +172,7 @@ class AppState extends ChangeNotifier {
 
   String _safeError(Object error) => error is MobileSecurityException
       ? t(error.key)
+      : error is MobileConfigException ? t(error.key, error.params)
       : error is FormatException ? t('msg.requestFailed')
       : error.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', '');
 

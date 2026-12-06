@@ -288,6 +288,10 @@ class _AirportSubCard extends StatelessWidget {
     final status = sub['status'] as String? ?? '';
     return Panel(
       padding: const EdgeInsets.all(16),
+      // Tap the card to make it the current subscription; the active one is
+      // highlighted instead of carrying a "set as current" button.
+      onTap: active ? null : onUse,
+      selected: active,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -303,10 +307,7 @@ class _AirportSubCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              if (active)
-                Pill(t('common.current'), color: AppColors.brand)
-              else
-                OutlinedButton(onPressed: onUse, child: Text(t('common.setCurrent'))),
+              if (active) Pill(t('common.current'), color: AppColors.brand),
               const Spacer(),
               IconButton(
                 tooltip: t('subs.copySub'),
@@ -349,6 +350,10 @@ class _ExternalSubCard extends StatelessWidget {
 
     return Panel(
       padding: const EdgeInsets.all(16),
+      // Tap the card to select it; the active one is highlighted rather than
+      // showing a "set as current" button.
+      onTap: active ? null : onUse,
+      selected: active,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -385,10 +390,7 @@ class _ExternalSubCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              if (active)
-                Pill(t('common.current'), color: AppColors.brand)
-              else
-                OutlinedButton(onPressed: onUse, child: Text(t('common.setCurrent'))),
+              if (active) Pill(t('common.current'), color: AppColors.brand),
               const Spacer(),
               IconButton(
                 tooltip: t('subs.refreshNodes'),

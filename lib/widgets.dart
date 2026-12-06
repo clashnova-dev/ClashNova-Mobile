@@ -7,20 +7,41 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// desktop node strip). No border and no shadow: pages are organised by
 /// spacing and hairlines, not by framing every module.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding});
+  const Panel({
+    super.key,
+    required this.child,
+    this.padding,
+    this.onTap,
+    this.selected = false,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
 
+  /// When set, the whole panel is tappable (e.g. a selectable card).
+  final VoidCallback? onTap;
+
+  /// Highlights the panel as the current selection (brand border + tint),
+  /// used instead of an explicit "set as current" button.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final radius = BorderRadius.circular(AppMetrics.radius);
+    final content = Container(
       padding: padding ?? const EdgeInsets.all(AppMetrics.gap),
       decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppMetrics.radius),
+        color: selected ? AppColors.brand.withValues(alpha: 0.08) : AppColors.card,
+        borderRadius: radius,
+        border: selected ? Border.all(color: AppColors.brand, width: 1.5) : null,
       ),
       child: child,
+    );
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(onTap: onTap, borderRadius: radius, child: content),
     );
   }
 }
@@ -60,14 +81,18 @@ class CodeChip extends StatelessWidget {
 class MenuTile extends StatelessWidget {
   const MenuTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.title,
     this.subtitle,
     this.trailing,
     required this.onTap,
-  });
+  }) : assert(icon != null || leading != null, 'MenuTile needs an icon or a leading widget');
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Custom leading widget (e.g. a node region chip); overrides [icon].
+  final Widget? leading;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -83,7 +108,7 @@ class MenuTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              Icon(icon, color: AppColors.strong, size: 22),
+              leading ?? Icon(icon!, color: AppColors.strong, size: 22),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

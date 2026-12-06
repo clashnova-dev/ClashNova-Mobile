@@ -11,8 +11,10 @@ class AppEnv {
   const AppEnv._();
 
   /// Whether the account / sign-in system is shown. When false the app skips
-  /// the login screen and runs as a plain subscription client.
-  static const bool enableLogin = bool.fromEnvironment('ENABLE_LOGIN', defaultValue: true);
+  /// the login screen and runs as a plain subscription client. Defaults to off:
+  /// the app boots straight into local-subscription mode; set ENABLE_LOGIN=true
+  /// to build with the account/sign-in flow.
+  static const bool enableLogin = bool.fromEnvironment('ENABLE_LOGIN', defaultValue: false);
 
   /// Control-panel base URL used for account login and plan subscriptions.
   /// Empty when the app is built without a control panel.

@@ -80,14 +80,20 @@ public struct SingBoxPaths {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: workingDirectory, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-        // Configs, last-input defaults and diagnostics contain credentials.
-        // Exclude the entire app-group container from backup and retain access
-        // after first unlock so a running/On-Demand VPN can work while locked.
-        var base = baseDirectory
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try base.setResourceValues(values)
+        // Configs, last-input defaults and diagnostics contain credentials, so
+        // keep them out of backups and readable after first unlock (so a running
+        // / On-Demand VPN works while the device is locked).
+        //
+        // Apply this to the app's OWN subdirectories, never to the app-group
+        // container root: on a real device iOS denies modifying the container
+        // root's resource values (NSFileWriteNoPermissionError on the container
+        // UUID in the "AppGroup" folder), which aborted initialization. The
+        // backup-exclusion is best-effort — a failure must not fail startup.
         for directory in [workingDirectory, tempDirectory] {
+            var url = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? url.setResourceValues(values)
             try fileManager.setAttributes([
                 .posixPermissions: 0o700,
                 .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication,

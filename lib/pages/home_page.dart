@@ -63,10 +63,11 @@ class HomePage extends StatelessWidget {
           children: [
             _ConnectHero(state: state, tone: tone),
             const SizedBox(height: AppMetrics.gap),
-            _CurrentNodeCard(state: state),
-            const SizedBox(height: AppMetrics.gap),
+            // Routing mode first, then node selection below it.
             _ModeSelector(state: state),
             const SizedBox(height: AppMetrics.gap),
+            Divider(color: AppColors.line),
+            _CurrentNodeCard(state: state),
             Divider(color: AppColors.line),
             MenuTile(
               icon: LucideIcons.rss,
@@ -160,9 +161,12 @@ class _ConnectHero extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 28),
         FilledButton(
           onPressed: onTap,
+          // The home connect button keeps the pill shape; other filled buttons
+          // use the shared small radius (see theme.dart filledButtonTheme).
+          style: FilledButton.styleFrom(shape: const StadiumBorder()),
           child: Text(state.t(state.connected ? 'home.disconnect' : 'home.connect')),
         ),
         if (state.connected) ...[
@@ -320,52 +324,18 @@ class _CurrentNodeCard extends StatelessWidget {
                 ? state.t('home.autoDesc')
                 : state.t('home.currentNode', {'detail': node.detail})));
 
-    return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(AppMetrics.radius),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppMetrics.radius),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const NodesPage()),
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: [
-              CodeChip(
-                code: chain ? null : node?.chipCode,
-                icon: chain ? LucideIcons.link : (node == null ? LucideIcons.zap : null),
-                tone: AppColors.brand,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.muted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              if (ms != null && ms >= 0) ...[
-                const SizedBox(width: 8),
-                Pill('$ms ms',
-                    color: ms <= 100 ? AppColors.good : (ms <= 300 ? AppColors.fair : AppColors.bad)),
-              ],
-              const SizedBox(width: 4),
-              Icon(LucideIcons.chevronRight, color: AppColors.muted, size: 20),
-            ],
-          ),
-        ),
+    // Flat row like the tiles below, using the same layers icon as the "节点"
+    // entry / desktop nav (not a region chip).
+    return MenuTile(
+      icon: LucideIcons.layers,
+      title: title,
+      subtitle: subtitle,
+      trailing: (ms != null && ms >= 0)
+          ? Pill('$ms ms',
+              color: ms <= 100 ? AppColors.good : (ms <= 300 ? AppColors.fair : AppColors.bad))
+          : null,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const NodesPage()),
       ),
     );
   }

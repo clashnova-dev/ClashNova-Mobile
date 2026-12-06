@@ -45,10 +45,10 @@ Profile validateSubscriptionProfile(Profile input) {
   for (final o in outs) {
     final tag = o['tag'];
     if (tag is! String || tag.isEmpty || byTag.containsKey(tag)) {
-      throw const FormatException('订阅出站标签为空或重复');
+      throw const MobileConfigException('err.outboundTagEmptyOrDuplicate');
     }
     byTag[tag] = o;
-    if (o['type'] == 'dns') throw const FormatException('订阅包含已移除的 dns 出站');
+    if (o['type'] == 'dns') throw const MobileConfigException('err.dnsOutboundRemoved');
     if (const {
       'direct',
       'block',
@@ -76,15 +76,15 @@ Profile validateSubscriptionProfile(Profile input) {
         'expected_status',
       };
       if (o.keys.any((k) => !allowed.contains(k))) {
-        throw const FormatException('不支持该移动端策略选项');
+        throw const MobileConfigException('err.unsupportedMobilePolicyOption');
       }
     }
   }
   final visiting = <String>{}, visited = <String>{};
   void visit(String tag) {
-    if (!byTag.containsKey(tag)) throw FormatException('订阅引用不存在的出站：$tag');
+    if (!byTag.containsKey(tag)) throw MobileConfigException('err.unknownOutbound', {'tag': tag});
     if (visiting.contains(tag) || visiting.length >= 64) {
-      throw const FormatException('订阅策略组存在循环或嵌套过深');
+      throw const MobileConfigException('err.policyGroupCycle');
     }
     if (!visited.add(tag)) return;
     visiting.add(tag);
@@ -93,7 +93,7 @@ Profile validateSubscriptionProfile(Profile input) {
       final members = (o['outbounds'] as List).cast<String>();
       if (members.isEmpty ||
           (o['default'] != null && !members.contains(o['default']))) {
-        throw const FormatException('订阅策略组为空或默认节点无效');
+        throw const MobileConfigException('err.policyGroupEmptyOrBadDefault');
       }
       for (final child in members) {
         visit(child);
@@ -151,7 +151,7 @@ Profile validateSubscriptionProfile(Profile input) {
         if (key == 'outbound' &&
             entry.value is String &&
             !byTag.containsKey(entry.value)) {
-          throw FormatException('规则引用不存在的出站：${entry.value}');
+          throw MobileConfigException('err.ruleUnknownOutbound', {'tag': '${entry.value}'});
         }
         inspect(entry.value, depth + 1);
       }
@@ -175,10 +175,10 @@ Profile validateSubscriptionProfile(Profile input) {
   inspect(config['http_clients'], 0);
   final finalTag = (config['route'] as Map?)?['final'];
   if (finalTag != null && !byTag.containsKey(finalTag)) {
-    throw const FormatException('默认出口不存在');
+    throw const MobileConfigException('err.finalOutboundMissing');
   }
   if (config['endpoints'] != null) {
-    throw const FormatException('移动订阅暂不支持 endpoints，请使用代理出站格式');
+    throw const MobileConfigException('err.endpointsUnsupported');
   }
   return config;
 }
@@ -208,7 +208,7 @@ class MobileProfile {
 
     final changes =
         path(root, {}) ??
-        (throw const FormatException('当前订阅主策略不包含该节点，不能覆盖独立分流策略'));
+        (throw const MobileConfigException('err.nodeNotInMainPolicy'));
     if (!changes.any((step) => step.$1 == selector)) {
       changes.add((selector, tag));
     }
@@ -227,7 +227,7 @@ MobileProfile buildMobileProfile(
 }) {
   final input = validateSubscriptionProfile(source);
   final nodes = profileNodes(input);
-  if (nodes.isEmpty) throw const FormatException('订阅中没有可用节点');
+  if (nodes.isEmpty) throw const MobileConfigException('err.noUsableNodes');
   final tags = <String>{
     for (final items in [
       input['outbounds'],
@@ -263,7 +263,15 @@ MobileProfile buildMobileProfile(
       return '$prefix$v';
     }
     if (v is List) return v.map(rename).toList();
-    if (v is Map) return v.map((k, v) => MapEntry(k, rename(v)));
+    // Keep String-keyed maps: `Map.map` would widen them to Map<dynamic, dynamic>,
+    // and a later `cfg['dns'] as Map<String, dynamic>` (e.g. the legacy-DNS
+    // migration) would then throw when the subscription carries no dns block and
+    // cfg['dns'] is the renamed generated one.
+    if (v is Map) {
+      return <String, dynamic>{
+        for (final e in v.entries) e.key.toString(): rename(e.value),
+      };
+    }
     return v;
   }
 
@@ -339,19 +347,17 @@ MobileProfile buildMobileProfile(
     );
     cfg['outbounds'][index] = node;
   }
-  // 远程规则集使用显式 HTTP 客户端，保留下载出口；不回退成意外直连。
+  // 远程规则集的旧 download_detour（sing-box 1.16 移除）迁移为显式 http_client.detour。
+  // 没有 detour 时不注入 http_client：「使用默认出口」在 sing-box 里没有可写的 JSON
+  // 字段（default_outbound 是内部字段，json:"-"），省略 http_client 即走默认出口。
   for (final rs in (cfg['route']['rule_set'] as List? ?? []).whereType<Map>()) {
     if (rs['type'] != 'remote') continue;
     final detour = rs.remove('download_detour');
-    if (detour != null && rs['http_client'] != null) {
-      throw const FormatException('规则集下载出口冲突');
+    if (detour == null) continue;
+    if (rs['http_client'] != null) {
+      throw const MobileConfigException('err.ruleSetDownloadDetourConflict');
     }
-    if (detour != null || (cfg['http_clients'] as List? ?? []).isEmpty) {
-      rs.putIfAbsent(
-        'http_client',
-        () => detour != null ? {'detour': detour} : {'default_outbound': true},
-      );
-    }
+    rs['http_client'] = {'detour': detour};
   }
   final profile = MobileProfile(
     SingBoxConfigBuilder(options).apply(cfg, rules: rules),

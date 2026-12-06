@@ -8,6 +8,16 @@ class MobileSecurityException implements Exception {
   String toString() => key;
 }
 
+/// Carries an i18n key (and optional params) for a config/subscription
+/// validation failure, so _safeError can display it localized.
+class MobileConfigException implements Exception {
+  const MobileConfigException(this.key, [this.params]);
+  final String key;
+  final Map<String, String>? params;
+  @override
+  String toString() => key;
+}
+
 const maxSubscriptionBytes = 2 * 1024 * 1024;
 const maxProxyNodes = 512;
 

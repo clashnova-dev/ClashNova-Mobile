@@ -69,7 +69,7 @@ abstract final class SubscriptionParser {
     Future<dynamic> payload(Map p) async {
       if (p['payload'] != null) return p['payload'];
       if (p['type'] != 'http' || p['url'] is! String) {
-        throw const FormatException('仅支持远程 HTTP 或内联 provider');
+        throw const MobileConfigException('err.providerUnsupportedSource');
       }
       final headers = <String, String>{};
       for (final entry in (p['header'] as Map? ?? {}).entries) {
@@ -85,7 +85,7 @@ abstract final class SubscriptionParser {
         throw const MobileSecurityException('msg.subscriptionTooLarge');
       }
       if (p['format'] == 'mrs' || p['format'] == 'binary') {
-        throw const FormatException('该 Clash provider 二进制格式尚不支持，请使用 YAML/text');
+        throw const MobileConfigException('err.providerBinaryUnsupported');
       }
       if (p['format'] == 'text') {
         return body
@@ -102,7 +102,7 @@ abstract final class SubscriptionParser {
     for (final entry in proxyProviders.entries) {
       final data = await payload(entry.value as Map);
       if (data is! List || data.any((n) => n is! Map)) {
-        throw const FormatException('无效节点 provider');
+        throw const MobileConfigException('err.invalidProxyProvider');
       }
       proxies.addAll(data);
       providerNames[entry.key.toString()] = data
@@ -120,7 +120,7 @@ abstract final class SubscriptionParser {
       ];
       for (final name in uses) {
         if (!providerNames.containsKey(name)) {
-          throw FormatException('节点 provider 不存在：$name');
+          throw MobileConfigException('err.proxyProviderNotFound', {'name': name});
         }
         names.addAll(
           providerNames[name]!.where(

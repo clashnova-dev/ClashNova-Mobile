@@ -18,6 +18,13 @@
 	<string>ClashNova</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<!-- Expose the app's Documents folder (where LAN-received files are saved,
+	     under ClashNova/) in the Files app so received files can be opened,
+	     moved and saved to local storage. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>CFBundleShortVersionString</key>
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
