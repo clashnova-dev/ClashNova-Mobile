@@ -4,9 +4,11 @@ import 'package:sing_box/sing_box.dart';
 
 import '../connection.dart';
 import 'latency.dart';
+import 'local_rule_sets.dart';
 import 'security.dart';
 import 'subscription_parser.dart';
 import 'subscription_profile.dart';
+import 'tun_settings.dart';
 
 /// Thin wrapper over the `sing_box` plugin: tunnel control + state/stats/logs
 /// streams, and mapping of the plugin status to the shared [Phase] machine.
@@ -35,6 +37,9 @@ class SingBoxCore {
 
   bool get isConnected => _sb.isConnected;
   SingBoxConnectionStatus get status => _sb.status;
+  String? get workingDirectory => _sb.runtimeInfo?.workingDirectory;
+
+  Future<SingBoxRoutingRules> routingRules() => _sb.getRoutingRules();
 
   Stream<SingBoxConnectionState> watchState() => _sb.watchConnectionState();
   Stream<SingBoxConnectionStats> watchStats() => _sb.watchConnectionStats();
@@ -74,6 +79,21 @@ class SingBoxCore {
     return connectProfile({'outbounds': outbounds}, selectedTag: selectedTag);
   }
 
+  /// Ask the core to load [set] before it replaces the previous file.
+  Future<void> acceptRuleSet(LocalRuleSet set, String root) async {
+    final profile = buildMobileProfile(
+      {
+        'outbounds': [
+          {'type': 'socks', 'tag': 'rule-check', 'server': '1.1.1.1', 'server_port': 1080},
+        ],
+      },
+      options: _sb.configOptions,
+      ruleSets: [set],
+      ruleSetRoot: root,
+    );
+    await _sb.checkConfig(jsonEncode(profile.config));
+  }
+
   Future<void> validateProfile(Map<String, dynamic> config) async {
     final profile = buildMobileProfile(
       config,
@@ -86,15 +106,41 @@ class SingBoxCore {
   Future<void> connectProfile(
     Map<String, dynamic> config, {
     String? selectedTag,
+    SingBoxTunStack? tunStack,
+    SingBoxRoutingRules? rules,
+    List<LocalRuleSet> ruleSets = const [],
+    String? ruleSetRoot,
+    int mtu = defaultTunMtu,
+    bool ipv6 = false,
+    bool dnsHijack = true,
   }) async {
+    _sb.configOptions = _sb.configOptions.copyWith(
+      tun: _sb.configOptions.tun.copyWith(
+        stack: tunStack,
+        mtu: mtu,
+        enableIpv6: ipv6,
+      ),
+    );
     final prepared = buildMobileProfile(
       config,
       selectedTag: selectedTag,
       options: _sb.configOptions,
-      rules: await _sb.getRoutingRules(),
+      rules: rules ?? await _sb.getRoutingRules(),
+      ruleSets: ruleSets,
+      ruleSetRoot: ruleSetRoot,
+      dnsHijack: dnsHijack,
     );
     await _sb.connect(jsonEncode(prepared.config), applyRules: false);
     _profile = prepared;
+  }
+
+  /// iOS reconnects on any network. Android restarts the VPN service if the
+  /// process is killed during a network change.
+  Future<void> applyRecover(bool enabled) async {
+    try {
+      final current = await _sb.getSettings();
+      await _sb.saveSettings(current.copyWith(autoReconnectOnDisconnect: enabled));
+    } catch (_) {}
   }
 
   Future<void> connectShareLinks(String links) =>

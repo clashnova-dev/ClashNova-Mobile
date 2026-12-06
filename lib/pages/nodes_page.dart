@@ -97,11 +97,10 @@ class _NodesPageState extends State<NodesPage> {
                             constraints.maxWidth >= 720 && scale <= 1.15;
                         if (!wide) {
                           return ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppMetrics.pad,
-                              4,
-                              AppMetrics.pad,
-                              AppMetrics.pad,
+                            padding: pageScrollPadding(
+                              context,
+                              top: 4,
+                              bottom: AppMetrics.pad,
                             ),
                             itemCount: nodes.length + 1,
                             separatorBuilder: (_, __) =>
@@ -126,11 +125,10 @@ class _NodesPageState extends State<NodesPage> {
                               ),
                             ),
                             SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppMetrics.pad,
-                                8,
-                                AppMetrics.pad,
-                                AppMetrics.pad,
+                              padding: pageScrollPadding(
+                                context,
+                                top: 8,
+                                bottom: AppMetrics.pad,
                               ),
                               sliver: SliverGrid(
                                 gridDelegate:

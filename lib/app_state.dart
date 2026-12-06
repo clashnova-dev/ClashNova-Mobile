@@ -10,8 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sing_box/sing_box.dart';
 
 import 'connection.dart';
+import 'core/app_update.dart';
+import 'core/device_bridge.dart';
 import 'core/latency.dart';
+import 'core/local_rule_sets.dart';
 import 'core/mobile_http.dart';
+import 'core/per_app.dart';
 import 'core/security.dart';
 import 'core/sing_box_core.dart';
 import 'core/lan/lan_service.dart';
@@ -19,6 +23,7 @@ import 'core/lan/lan_storage.dart';
 import 'core/subscription_parser.dart';
 import 'core/subscription_store.dart';
 import 'core/subscription_profile.dart';
+import 'core/tun_settings.dart';
 import 'env.dart';
 import 'i18n.dart';
 import 'mobile_config.dart';
@@ -168,6 +173,8 @@ class AppState extends ChangeNotifier {
   final SingBoxCore _core;
   final MobileHttp _transport;
   final SubscriptionStore _subscriptionStore;
+  final DeviceBridge device = DeviceBridge();
+  final AppUpdateClient updates = AppUpdateClient();
   bool _secureStoreReady = false;
 
   String _safeError(Object error) => error is MobileSecurityException
@@ -282,6 +289,18 @@ class AppState extends ChangeNotifier {
   /// The mode the user wants; applied when the tunnel comes up and remembered
   /// across sessions.
   String preferredMode = 'Rule';
+  String tunStack = 'sing-tun';
+  int tunMtu = defaultTunMtu;
+  bool tunIpv6 = false;
+  bool dnsHijack = true;
+  bool recoverNetwork = true;
+  bool bypassLan = true;
+  PerAppMode perAppMode = PerAppMode.bypass;
+  List<String> perAppPackages = const [];
+  bool publicWifi = false;
+  List<LocalRuleSet> ruleSets = const [];
+  AppUpdateSettings updateSettings = const AppUpdateSettings();
+  UpdateOffer? availableUpdate;
 
   /// Display order for the mode control.
   static const List<String> modeOrder = ['Rule', 'Global'];
@@ -319,6 +338,10 @@ class AppState extends ChangeNotifier {
     }
     if (!kIsWeb) {
       await _initCore();
+      await _refreshDueRuleSets();
+      if (updateSettings.automatic) {
+        unawaited(_checkForUpdate().catchError((_) => null));
+      }
     }
   }
 
@@ -361,6 +384,7 @@ class AppState extends ChangeNotifier {
       });
       coreReady = true;
       notifyListeners();
+      unawaited(_core.applyRecover(recoverNetwork));
     } catch (e) {
       message = t('msg.initFailed', {'error': '$e'});
       notifyListeners();
@@ -403,6 +427,202 @@ class AppState extends ChangeNotifier {
 
   /// Switch routing mode (Rule / Global / Direct). Remembered for next connect
   /// and applied live when the tunnel is up.
+  String _httpsOrEmpty(String? raw) => raw != null && raw.isNotEmpty && httpsUrl(raw) != null ? raw : '';
+
+  Future<void> setTunStack(String value) async {
+    if (!const {'sing-tun', 'mixed', 'system', 'gvisor'}.contains(value) || value == tunStack) return;
+    tunStack = value;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setTunMtu(int value) async {
+    if (value < minTunMtu || value > maxTunMtu || value == tunMtu) return;
+    tunMtu = value;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setTunIpv6(bool value) async {
+    if (value == tunIpv6) return;
+    tunIpv6 = value;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setDnsHijack(bool value) async {
+    if (value == dnsHijack) return;
+    dnsHijack = value;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setBypassLan(bool value) async {
+    if (value == bypassLan) return;
+    bypassLan = value;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setRecoverNetwork(bool value) async {
+    if (value == recoverNetwork) return;
+    recoverNetwork = value;
+    notifyListeners();
+    await _savePrefs();
+    await _core.applyRecover(value);
+  }
+
+  Future<void> setPerApp({PerAppMode? mode, List<String>? packages, bool? wifi}) async {
+    if (mode != null) perAppMode = mode;
+    if (packages != null) perAppPackages = packages;
+    if (wifi != null) publicWifi = wifi;
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setUpdateSettings(AppUpdateSettings next) async {
+    if (next.endpoint.isNotEmpty && httpsUrl(next.endpoint) == null) {
+      throw const MobileConfigException('settings.rulesBadUrl');
+    }
+    if (next.downloadBase.isNotEmpty && httpsUrl(next.downloadBase) == null) {
+      throw const MobileConfigException('settings.rulesBadUrl');
+    }
+    updateSettings = next;
+    notifyListeners();
+    await _savePrefs();
+  }
+
+  Future<UpdateOffer?> checkForUpdate() => _checkForUpdate();
+
+  Future<UpdateOffer?> _checkForUpdate() async {
+    final abis = await device.abis();
+    final offer = await updates.check(current: AppEnv.appVersion, abis: abis, settings: updateSettings);
+    availableUpdate = offer;
+    notifyListeners();
+    return offer;
+  }
+
+  Future<Directory> _ruleDir() async {
+    final root = _core.workingDirectory;
+    if (root == null || root.isEmpty) throw const MobileConfigException('settings.rulesApplyFailed');
+    final dir = Directory('$root/rule-sets');
+    if (!dir.existsSync()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<List<int>> fetchRuleSet(Uri uri, {required bool viaProxy}) =>
+      _fetch(uri, viaProxy: viaProxy, maxBytes: maxSrsRuleSetBytes);
+
+  Future<List<int>> _fetch(Uri uri, {required bool viaProxy, required int maxBytes}) async {
+    final bound = viaProxy ? false : await device.bindDirect(true);
+    if (!viaProxy && !bound) {
+      throw const MobileConfigException('settings.updateFailed', {'error': 'network'});
+    }
+    try {
+      return await updates.fetchBytes(uri, maxBytes: maxBytes);
+    } finally {
+      if (bound) await device.bindDirect(false);
+    }
+  }
+
+  Future<void> addRuleSet({
+    required String name,
+    required String tag,
+    required String fileLabel,
+    required List<int> bytes,
+    required String source,
+    required bool remote,
+    required int intervalHours,
+    required bool viaProxy,
+    required String action,
+    String? replaceId,
+  }) async {
+    final dir = await _ruleDir();
+    final staged = storeRuleSetFile(
+      dir: dir,
+      existing: ruleSets,
+      name: name,
+      tag: tag,
+      fileLabel: fileLabel,
+      bytes: bytes,
+      source: source,
+      remote: remote,
+      intervalHours: intervalHours,
+      viaProxy: viaProxy,
+      action: action,
+      replaceId: replaceId,
+    );
+    try {
+      await _core.acceptRuleSet(staged, dir.path);
+    } catch (error) {
+      discardRuleSetFile(dir, staged.fileName);
+      if (error is MobileConfigException || error is MobileSecurityException) rethrow;
+      throw const MobileConfigException('settings.rulesApplyFailed');
+    }
+    final saved = commitRuleSetFile(dir, staged);
+    ruleSets = [for (final current in ruleSets) if (current.id != saved.id) current, saved];
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> setRuleSetEnabled(String id, bool enabled) async {
+    ruleSets = [
+      for (final set in ruleSets) if (set.id == id) set.copyWith(enabled: enabled) else set,
+    ];
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> removeRuleSet(String id) async {
+    final dir = await _ruleDir();
+    final current = ruleSets.where((set) => set.id == id).firstOrNull;
+    if (current != null) discardRuleSetFile(dir, current.fileName);
+    ruleSets = [for (final set in ruleSets) if (set.id != id) set];
+    notifyListeners();
+    await _savePrefs();
+    await reconnect();
+  }
+
+  Future<void> refreshRuleSet(String id) async {
+    final current = ruleSets.where((set) => set.id == id).firstOrNull;
+    if (current == null || !current.remote) return;
+    final uri = httpsUrl(current.source);
+    if (uri == null) throw const MobileConfigException('settings.rulesBadUrl');
+    final label = uri.pathSegments.isEmpty ? 'rules.srs' : uri.pathSegments.last;
+    final bytes = await _fetch(uri, viaProxy: current.viaProxy, maxBytes: maxSrsRuleSetBytes);
+    await addRuleSet(
+      name: current.name,
+      tag: current.tag,
+      fileLabel: label,
+      bytes: bytes,
+      source: current.source,
+      remote: true,
+      intervalHours: current.intervalHours,
+      viaProxy: current.viaProxy,
+      action: current.action,
+      replaceId: current.id,
+    );
+  }
+
+  Future<void> _refreshDueRuleSets() async {
+    final due = ruleSets.where((set) => ruleSetDue(set, DateTime.now())).map((set) => set.id).toList();
+    for (final id in due) {
+      try {
+        await refreshRuleSet(id);
+      } catch (_) {
+        // Keep the previous file when a refresh fails.
+      }
+    }
+  }
+
   Future<void> setMode(String mode) async {
     preferredMode = mode;
     notifyListeners();
@@ -424,6 +644,32 @@ class AppState extends ChangeNotifier {
       preferredMode = prefs.getString('preferredMode') ?? preferredMode;
       language = languageFromTag(prefs.getString('language'));
       themeMode.value = _themeFromTag(prefs.getString('themeMode'));
+      final storedStack = prefs.getString('tunStack');
+      if (const {'sing-tun', 'mixed', 'system', 'gvisor'}.contains(storedStack)) {
+        tunStack = storedStack!;
+      }
+      final storedMtu = prefs.getInt('tunMtu');
+      if (storedMtu != null && storedMtu >= minTunMtu && storedMtu <= maxTunMtu) {
+        tunMtu = storedMtu;
+      }
+      tunIpv6 = prefs.getBool('tunIpv6') ?? tunIpv6;
+      dnsHijack = prefs.getBool('dnsHijack') ?? dnsHijack;
+      recoverNetwork = prefs.getBool('recoverNetwork') ?? recoverNetwork;
+      bypassLan = prefs.getBool('bypassLan') ?? bypassLan;
+      perAppMode = perAppModeFromName(prefs.getString('perAppMode'));
+      perAppPackages = prefs.getStringList('perAppPackages') ?? const [];
+      publicWifi = prefs.getBool('publicWifi') ?? false;
+      updateSettings = AppUpdateSettings(
+        automatic: prefs.getBool('updateAutomatic') ?? true,
+        viaProxy: prefs.getBool('updateViaProxy') ?? false,
+        endpoint: _httpsOrEmpty(prefs.getString('updateEndpoint')),
+        downloadBase: _httpsOrEmpty(prefs.getString('updateDownloadBase')),
+      );
+      try {
+        ruleSets = parseLocalRuleSets(prefs.getString('ruleSets'));
+      } catch (_) {
+        ruleSets = const [];
+      }
       final private = await _subscriptionStore.load(prefs);
       selectedNodeId = private['selectedNodeId'] as String? ?? '';
       chain = (private['chain'] as List<dynamic>? ?? []).cast<String>();
@@ -454,6 +700,20 @@ class AppState extends ChangeNotifier {
       await prefs.setString('preferredMode', preferredMode);
       await prefs.setString('language', languageTag(language));
       await prefs.setString('themeMode', themeMode.value.name);
+      await prefs.setString('tunStack', tunStack);
+      await prefs.setInt('tunMtu', tunMtu);
+      await prefs.setBool('tunIpv6', tunIpv6);
+      await prefs.setBool('dnsHijack', dnsHijack);
+      await prefs.setBool('recoverNetwork', recoverNetwork);
+      await prefs.setBool('bypassLan', bypassLan);
+      await prefs.setString('perAppMode', perAppMode == PerAppMode.include ? 'include' : 'bypass');
+      await prefs.setStringList('perAppPackages', perAppPackages);
+      await prefs.setBool('publicWifi', publicWifi);
+      await prefs.setBool('updateAutomatic', updateSettings.automatic);
+      await prefs.setBool('updateViaProxy', updateSettings.viaProxy);
+      await prefs.setString('updateEndpoint', updateSettings.endpoint);
+      await prefs.setString('updateDownloadBase', updateSettings.downloadBase);
+      await prefs.setString('ruleSets', jsonEncode(ruleSets.map((set) => set.toJson()).toList()));
     } catch (_) {
       message = t('msg.storageFailed');
     }
@@ -1116,7 +1376,28 @@ class AppState extends ChangeNotifier {
       profile['outbounds'] = [
         for (final o in profile['outbounds'] as List) overrides[o['tag']] ?? o,
       ];
-      await _core.connectProfile(profile, selectedTag: exitTag ?? selectedTag);
+      final selection = PerAppSelection(
+        mode: perAppMode,
+        packages: perAppPackages,
+        publicWifi: publicWifi,
+        defaultBrowser: publicWifi ? await device.defaultBrowser() : null,
+      );
+      final rules = applyLanBypass(
+        composePerApp(await _core.routingRules(), selection),
+        enabled: bypassLan,
+      );
+      final ruleDir = _core.workingDirectory;
+      await _core.connectProfile(
+        profile,
+        selectedTag: exitTag ?? selectedTag,
+        tunStack: SingBoxTunStack.fromValue(tunStack),
+        mtu: tunMtu,
+        ipv6: tunIpv6,
+        dnsHijack: dnsHijack,
+        rules: rules,
+        ruleSets: ruleSets,
+        ruleSetRoot: ruleDir == null || ruleDir.isEmpty ? null : '$ruleDir/rule-sets',
+      );
     } catch (e) {
       _set(() {
         phase = Phase.failed;

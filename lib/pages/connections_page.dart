@@ -27,7 +27,7 @@ class ConnectionsPage extends StatelessWidget {
           final live = conns.where((c) => c.closedAt == null).toList();
           final list = live.isEmpty ? conns : live;
           return ListView.separated(
-            padding: const EdgeInsets.all(AppMetrics.pad),
+            padding: pageScrollPadding(context),
             itemCount: list.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, i) => _ConnTile(

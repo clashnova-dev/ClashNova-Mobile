@@ -42,7 +42,7 @@ class HelpPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('help.title'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppMetrics.pad, 8, AppMetrics.pad, 28),
+        padding: pageScrollPadding(context, top: 8, bottom: 28),
         children: [
           for (final group in _faq) ...[
             Padding(

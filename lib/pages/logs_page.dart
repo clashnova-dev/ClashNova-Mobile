@@ -42,7 +42,7 @@ class LogsPage extends StatelessWidget {
           // Newest first.
           final items = logs.reversed.toList();
           return ListView.separated(
-            padding: const EdgeInsets.all(AppMetrics.pad),
+            padding: pageScrollPadding(context),
             itemCount: items.length,
             separatorBuilder: (_, __) => Divider(height: 12, color: AppColors.line),
             itemBuilder: (context, i) {

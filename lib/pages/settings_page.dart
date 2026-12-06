@@ -1,19 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../core/tun_settings.dart';
 import '../env.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'app_update_page.dart';
 import 'chain_page.dart';
 import 'help_page.dart';
 import 'nodes_page.dart';
+import 'per_app_page.dart';
+import 'rule_sets_page.dart';
 import 'subscriptions_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
-const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.3');
 
 /// Open an external About-page link (repository, chat group) in the browser.
 void _openUrl(String url) {
@@ -46,7 +49,7 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('settings.title'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppMetrics.pad, 8, AppMetrics.pad, 28),
+        padding: pageScrollPadding(context, top: 8, bottom: 28),
         children: [
           if (AppEnv.enableLogin) ...[
             _Group(label: t('settings.account'), children: [
@@ -94,6 +97,50 @@ class SettingsPage extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 18),
+          _Group(label: t('settings.network'), children: [
+            _Row(
+              icon: LucideIcons.waypoints,
+              title: t('settings.tunStack'),
+              value: state.tunStack,
+              onTap: () => _showTunStack(context, state),
+            ),
+            _Row(
+              icon: LucideIcons.gauge,
+              title: t('settings.mtu'),
+              value: '${state.tunMtu}',
+              onTap: () => _editMtu(context, state),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.appWindow,
+                title: t('settings.perApp'),
+                value: state.perAppPackages.isEmpty && !state.publicWifi
+                    ? t('settings.allApps')
+                    : t('settings.perAppCount', {'n': '${state.perAppPackages.length}'}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerAppPage())),
+              ),
+            _switch(LucideIcons.globe, t('settings.ipv6'), state.tunIpv6, state.setTunIpv6),
+            _switch(LucideIcons.shield, t('settings.dnsHijack'), state.dnsHijack, state.setDnsHijack),
+            _switch(LucideIcons.refreshCw, t('settings.recoverNetwork'), state.recoverNetwork, state.setRecoverNetwork),
+            _switch(LucideIcons.network, t('settings.bypassLan'), state.bypassLan, state.setBypassLan),
+            if (defaultTargetPlatform == TargetPlatform.android) _AlwaysOnVpnRow(state: state),
+            _Row(
+              icon: LucideIcons.listFilter,
+              title: t('settings.rules'),
+              value: t('settings.subCount', {'n': '${state.ruleSets.length}'}),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RuleSetsPage())),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.download,
+                title: t('settings.update'),
+                value: state.availableUpdate == null
+                    ? 'v${AppEnv.appVersion}'
+                    : state.t('settings.updateAvailable', {'version': state.availableUpdate!.version}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppUpdatePage())),
+              ),
+          ]),
+          const SizedBox(height: 18),
           _Group(label: t('settings.general'), children: [
             _Row(
               icon: LucideIcons.sunMoon,
@@ -113,7 +160,7 @@ class SettingsPage extends StatelessWidget {
             _Row(
               icon: LucideIcons.info,
               title: t('settings.about'),
-              value: 'v$_appVersion',
+              value: 'v${AppEnv.appVersion}',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AboutPage()),
               ),
@@ -173,6 +220,39 @@ class SettingsPage extends StatelessWidget {
             selected: state.themeMode.value == m,
             onTap: () {
               state.setThemeMode(m);
+              Navigator.of(context).pop();
+            },
+          ),
+      ],
+    );
+  }
+
+  Future<void> _editMtu(BuildContext context, AppState state) async {
+    final next = await showDialog<int>(
+      context: context,
+      builder: (context) => _MtuDialog(initial: state.tunMtu),
+    );
+    if (next != null) await state.setTunMtu(next);
+  }
+
+  void _showTunStack(BuildContext context, AppState state) {
+    const stacks = ['sing-tun', 'mixed', 'system', 'gvisor'];
+    const labels = ['sing-tun', 'Mixed', 'System', 'gVisor'];
+    _showSheet(
+      context,
+      title: state.t('settings.tunStack'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Text(state.t('settings.tunStackHelp'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        ),
+        for (var i = 0; i < stacks.length; i++)
+          _PickerOption(
+            label: labels[i],
+            desc: '',
+            selected: state.tunStack == stacks[i],
+            onTap: () {
+              state.setTunStack(stacks[i]);
               Navigator.of(context).pop();
             },
           ),
@@ -277,7 +357,7 @@ class AboutPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('settings.about'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(AppMetrics.pad, 8, AppMetrics.pad, 28),
+        padding: pageScrollPadding(context, top: 8, bottom: 28),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 8, 2, 18),
@@ -295,7 +375,7 @@ class AboutPage extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
                     const SizedBox(height: 3),
-                    Text('v$_appVersion',
+                    Text('v${AppEnv.appVersion}',
                         style: TextStyle(fontSize: 13, color: AppColors.muted)),
                   ],
                 ),
@@ -303,13 +383,6 @@ class AboutPage extends StatelessWidget {
             ),
           ),
           _GroupBody(children: [
-            _Row(
-              icon: LucideIcons.circleHelp,
-              title: t('settings.help'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HelpPage()),
-              ),
-            ),
             if (AppEnv.githubUrl.isNotEmpty)
               _Row(
                 leading: _brandIcon('assets/brand/github.svg'),
@@ -327,8 +400,15 @@ class AboutPage extends StatelessWidget {
                 title: 'Telegram',
                 onTap: () => _openUrl(AppEnv.telegramUrl),
               ),
+            _Row(
+              icon: LucideIcons.circleHelp,
+              title: t('settings.help'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HelpPage()),
+              ),
+            ),
             const _Row(
-                icon: LucideIcons.info, title: '', value: 'v$_appVersion', titleKey: 'settings.version'),
+                icon: LucideIcons.info, title: '', value: 'v${AppEnv.appVersion}', titleKey: 'settings.version'),
             const _Row(
                 icon: LucideIcons.cpu, title: '', value: 'sing-box · libbox', titleKey: 'settings.kernel'),
             const _Row(
@@ -336,6 +416,116 @@ class AboutPage extends StatelessWidget {
           ]),
         ],
       ),
+    );
+  }
+}
+
+Widget _switch(IconData icon, String title, bool value, ValueChanged<bool> onChanged) {
+  return _Row(
+    icon: icon,
+    title: title,
+    trailing: Switch(
+      value: value,
+      activeThumbColor: AppColors.onBrand,
+      activeTrackColor: AppColors.brand,
+      onChanged: onChanged,
+    ),
+  );
+}
+
+class _MtuDialog extends StatefulWidget {
+  const _MtuDialog({required this.initial});
+  final int initial;
+
+  @override
+  State<_MtuDialog> createState() => _MtuDialogState();
+}
+
+class _MtuDialogState extends State<_MtuDialog> {
+  late final TextEditingController _controller = TextEditingController(text: '${widget.initial}');
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final mtu = parseTunMtu(_controller.text);
+    if (mtu == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(mtu);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppScope.of(context).t;
+    return AlertDialog(
+      backgroundColor: AppColors.sheet,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppMetrics.radiusSm)),
+      title: Text(t('settings.mtu'), style: TextStyle(color: AppColors.ink, fontSize: 17)),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        style: TextStyle(color: AppColors.ink),
+        decoration: InputDecoration(
+          errorText: _invalid ? t('settings.mtuInvalid') : null,
+        ),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t('common.cancel'))),
+        TextButton(onPressed: _save, child: Text(t('common.save'))),
+      ],
+    );
+  }
+}
+
+class _AlwaysOnVpnRow extends StatefulWidget {
+  const _AlwaysOnVpnRow({required this.state});
+  final AppState state;
+
+  @override
+  State<_AlwaysOnVpnRow> createState() => _AlwaysOnVpnRowState();
+}
+
+class _AlwaysOnVpnRowState extends State<_AlwaysOnVpnRow> with WidgetsBindingObserver {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final on = await widget.state.device.alwaysOnVpn();
+    if (mounted) setState(() => _on = on);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _switch(
+      LucideIcons.power,
+      widget.state.t('settings.alwaysOnVpn'),
+      _on,
+      (_) => widget.state.device.openVpnSettings(),
     );
   }
 }
@@ -415,28 +605,52 @@ class _Row extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            SizedBox(width: 20, height: 20, child: Center(child: leading ?? Icon(icon, size: 20, color: AppColors.strong))),
-            const SizedBox(width: 14),
-            Text(label, style: TextStyle(fontSize: 15, color: AppColors.ink)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: t != null
-                  ? Align(alignment: Alignment.centerRight, child: t)
-                  : Text(
-                      value ?? '',
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Cap the value so a long node name ellipsizes. The title takes
+            // whatever is left, so every chevron and switch shares one right edge.
+            final valueMax = constraints.maxWidth * 0.46;
+            return Row(
+              children: [
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Center(
+                    child: leading ?? Icon(icon, size: 20, color: AppColors.strong),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: AppColors.ink),
+                  ),
+                ),
+                if (t != null) ...[
+                  const SizedBox(width: 12),
+                  t,
+                ] else if ((value ?? '').isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: valueMax),
+                    child: Text(
+                      value!,
                       textAlign: TextAlign.right,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 14, color: AppColors.muted),
                     ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 4),
-              Icon(LucideIcons.chevronRight, size: 20, color: AppColors.muted),
-            ],
-          ],
+                  ),
+                ],
+                if (onTap != null) ...[
+                  const SizedBox(width: 4),
+                  Icon(LucideIcons.chevronRight, size: 20, color: AppColors.muted),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

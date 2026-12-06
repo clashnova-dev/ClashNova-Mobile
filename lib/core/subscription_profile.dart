@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:sing_box/sing_box.dart';
+import 'local_rule_sets.dart';
 import 'security.dart';
 
 typedef Profile = Map<String, dynamic>;
@@ -224,6 +225,9 @@ MobileProfile buildMobileProfile(
   String? selectedTag,
   SingBoxConfigOptions options = const SingBoxConfigOptions(),
   SingBoxRoutingRules rules = const SingBoxRoutingRules(),
+  List<LocalRuleSet> ruleSets = const [],
+  String? ruleSetRoot,
+  bool dnsHijack = true,
 }) {
   final input = validateSubscriptionProfile(source);
   final nodes = profileNodes(input);
@@ -366,5 +370,34 @@ MobileProfile buildMobileProfile(
     root,
   );
   if (selectedTag != null) profile.select(selectedTag);
+  if (ruleSetRoot != null) {
+    applyLocalRuleSets(
+      profile.config,
+      ruleSets,
+      proxyTag: selector,
+      directTag: '${prefix}direct',
+      root: ruleSetRoot,
+    );
+  }
+  _applyDnsHijack(profile.config, enabled: dnsHijack);
   return profile;
+}
+
+void _applyDnsHijack(Map<String, dynamic> config, {required bool enabled}) {
+  final inbounds = config['inbounds'];
+  if (inbounds is List) {
+    for (final item in inbounds) {
+      if (item is Map && item['type'] == 'tun') {
+        item['dns_mode'] = enabled ? 'hijack' : 'disabled';
+      }
+    }
+  }
+  if (enabled) return;
+  final route = config['route'];
+  final rules = route is Map ? route['rules'] : null;
+  if (rules is! List) return;
+  route['rules'] = [
+    for (final rule in rules)
+      if (rule is! Map || rule['action'] != 'hijack-dns') rule,
+  ];
 }

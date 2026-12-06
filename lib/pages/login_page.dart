@@ -159,7 +159,7 @@ class _LoginForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = state.t;
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+      padding: pageScrollPadding(context, left: 28, top: 32, right: 28, bottom: 32),
       children: [
         Center(
           child: ConstrainedBox(

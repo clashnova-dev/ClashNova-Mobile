@@ -45,8 +45,7 @@ class SubscriptionsPage extends StatelessWidget {
       body: empty
           ? EmptyState(title: t('subs.empty'), hint: t('subs.emptyHint'))
           : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                  AppMetrics.pad, AppMetrics.pad, AppMetrics.pad, 96),
+              padding: pageScrollPadding(context, bottom: 96),
               children: [
                 if (airport.isNotEmpty) ...[
                   _SectionLabel(t('subs.airport')),

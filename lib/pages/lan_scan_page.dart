@@ -72,7 +72,7 @@ class _LanScanPageState extends State<LanScanPage> {
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
+              padding: pageScrollPadding(context, left: 24, top: 0, right: 24, bottom: 36),
               child: Text(
                 t('lan.scanHint'),
                 textAlign: TextAlign.center,

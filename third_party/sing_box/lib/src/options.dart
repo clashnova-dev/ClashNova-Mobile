@@ -144,6 +144,7 @@ class SingBoxServiceOptions {
     this.excludeLocalNetworks = true,
     this.excludeApns = true,
     this.quickSettingsTile = false,
+    this.recoverOnNetworkChange = true,
   });
 
   /// Android: start the VPN with the last configuration after the device
@@ -171,6 +172,10 @@ class SingBoxServiceOptions {
   /// to prompt the user to add it (Android 13+).
   final bool quickSettingsTile;
 
+  /// Android: restart the VPN service if the system kills it while switching
+  /// networks. iOS uses [onDemand] for the same setting.
+  final bool recoverOnNetworkChange;
+
   /// Serializes the options for the platform channel.
   Map<String, dynamic> toMap() => {
     'quickSettingsTile': quickSettingsTile,
@@ -179,6 +184,7 @@ class SingBoxServiceOptions {
     'includeAllNetworks': includeAllNetworks,
     'excludeLocalNetworks': excludeLocalNetworks,
     'excludeAPNs': excludeApns,
+    'recoverOnNetworkChange': recoverOnNetworkChange,
   };
 }
 

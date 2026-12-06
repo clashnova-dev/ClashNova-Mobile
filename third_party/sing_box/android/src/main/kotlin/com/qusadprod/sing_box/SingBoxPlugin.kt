@@ -456,6 +456,7 @@ class SingBoxPlugin :
     private fun setServiceOptions(options: Map<*, *>) {
         val settings = ServiceSettings(context)
         (options["startOnBoot"] as? Boolean)?.let { settings.startOnBoot = it }
+        (options["recoverOnNetworkChange"] as? Boolean)?.let { settings.recoverOnNetworkChange = it }
         (options["quickSettingsTile"] as? Boolean)?.let {
             settings.quickSettingsTile = it
             SingBoxTileService.setEnabled(context, it)

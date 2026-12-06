@@ -16,6 +16,9 @@ class AppEnv {
   /// to build with the account/sign-in flow.
   static const bool enableLogin = bool.fromEnvironment('ENABLE_LOGIN', defaultValue: false);
 
+  /// Version shown in settings and compared with GitHub releases.
+  static const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.3');
+
   /// Control-panel base URL used for account login and plan subscriptions.
   /// Empty when the app is built without a control panel.
   static const String baseUrl = String.fromEnvironment('BASE_URL');

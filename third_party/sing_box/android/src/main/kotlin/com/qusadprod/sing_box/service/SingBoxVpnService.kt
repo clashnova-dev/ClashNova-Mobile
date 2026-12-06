@@ -156,7 +156,7 @@ class SingBoxVpnService : VpnService(), CommandServerHandler {
             // (always-on VPN: action android.net.VpnService, sticky restart: null intent).
             requestStart()
         }
-        return START_NOT_STICKY
+        return if (ServiceSettings(this).recoverOnNetworkChange) START_STICKY else START_NOT_STICKY
     }
 
     override fun onRevoke() {

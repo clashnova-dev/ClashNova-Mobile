@@ -494,7 +494,7 @@ class _LanPageState extends State<LanPage> {
     }
     final online = {for (final d in svc.devices) d.fingerprint: d};
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: pageScrollPadding(context, left: 12, top: 12, right: 12, bottom: 12),
       children: [
         if (paired.isNotEmpty) ...[
           _sectionLabel('${t('lan.paired')} · ${paired.length}'),

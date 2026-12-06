@@ -130,7 +130,7 @@ class _CompactHome extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: () => state.refreshActive(),
         child: ListView(
-          padding: const EdgeInsets.all(AppMetrics.pad),
+          padding: pageScrollPadding(context),
           children: [
             _ConnectHero(state: state, tone: tone),
             const SizedBox(height: AppMetrics.gap),
@@ -161,7 +161,7 @@ class _OverviewPane extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('ClashNova'), actions: actions),
       body: ListView(
-        padding: const EdgeInsets.all(AppMetrics.pad),
+        padding: pageScrollPadding(context),
         children: [
           _ConnectHero(state: state, tone: tone),
           const SizedBox(height: AppMetrics.gap),
@@ -205,7 +205,7 @@ class _SectionList extends StatelessWidget {
     final state = AppScope.of(context);
     return Scaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppMetrics.pad),
+        padding: pageScrollPadding(context),
         children: _sectionTiles(state, onOpen),
       ),
     );
@@ -431,27 +431,23 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.raised : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? AppColors.ink : AppColors.muted,
-            ),
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.raised : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? AppColors.ink : AppColors.muted,
           ),
         ),
       ),

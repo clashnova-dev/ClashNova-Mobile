@@ -140,6 +140,7 @@ class SingBoxSettings {
   SingBoxServiceOptions toServiceOptions() => SingBoxServiceOptions(
     startOnBoot: startOnBoot,
     onDemand: autoReconnectOnDisconnect,
+    recoverOnNetworkChange: autoReconnectOnDisconnect,
     includeAllNetworks: killSwitch,
     excludeLocalNetworks: excludeLocalNetworks,
     excludeApns: excludeApns,

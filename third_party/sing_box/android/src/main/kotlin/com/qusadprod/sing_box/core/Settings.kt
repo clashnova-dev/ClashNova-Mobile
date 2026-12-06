@@ -63,6 +63,11 @@ internal class ServiceSettings(context: Context) {
         get() = prefs.getBoolean(KEY_START_ON_BOOT, false)
         set(value) = prefs.edit().putBoolean(KEY_START_ON_BOOT, value).apply()
 
+    /** Restart the service if Android kills it during a network change. */
+    var recoverOnNetworkChange: Boolean
+        get() = prefs.getBoolean(KEY_RECOVER_NETWORK, true)
+        set(value) = prefs.edit().putBoolean(KEY_RECOVER_NETWORK, value).apply()
+
     var quickSettingsTile: Boolean
         get() = prefs.getBoolean(KEY_QS_TILE, false)
         set(value) = prefs.edit().putBoolean(KEY_QS_TILE, value).apply()
@@ -116,6 +121,7 @@ internal class ServiceSettings(context: Context) {
         private const val KEY_LOG_MAX_LINES = "logMaxLines"
         private const val KEY_DEBUG = "debug"
         private const val KEY_START_ON_BOOT = "startOnBoot"
+        private const val KEY_RECOVER_NETWORK = "recoverOnNetworkChange"
         private const val KEY_QS_TILE = "quickSettingsTile"
         private const val KEY_TILE_LABEL = "tileLabel"
         private const val KEY_WAS_RUNNING = "wasRunning"

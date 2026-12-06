@@ -52,13 +52,17 @@ enum SingBoxConfigLogLevel {
 
 /// Network stack of the TUN inbound (`inbounds[].stack`).
 enum SingBoxTunStack {
-  /// The system network stack: fastest, uses the OS TCP/IP implementation.
+  /// sing-box 1.15's own stack. The generated config omits `stack`.
+  /// Any written value, including `go`, selects an older stack instead.
+  singTun('sing-tun'),
+
+  /// The system network stack: uses the OS TCP/IP implementation.
   system('system'),
 
-  /// The gVisor user space network stack: most compatible.
+  /// The gVisor user space network stack.
   gvisor('gvisor'),
 
-  /// `system` for TCP and `gvisor` for UDP (default, recommended).
+  /// `system` for TCP and `gvisor` for UDP.
   mixed('mixed');
 
   const SingBoxTunStack(this.value);
@@ -70,7 +74,7 @@ enum SingBoxTunStack {
   /// [fallback] when nothing matches.
   static SingBoxTunStack fromValue(
     String? value, {
-    SingBoxTunStack fallback = SingBoxTunStack.mixed,
+    SingBoxTunStack fallback = SingBoxTunStack.singTun,
   }) {
     final normalized = value?.trim().toLowerCase();
     for (final stack in values) {
@@ -131,7 +135,7 @@ class SingBoxTunOptions {
     this.inet6Address = 'fdfe:dcba:9876::1/126',
     this.enableIpv6 = true,
     this.mtu = 9000,
-    this.stack = SingBoxTunStack.mixed,
+    this.stack = SingBoxTunStack.singTun,
     this.autoRoute = true,
     this.strictRoute = true,
     this.interfaceName,

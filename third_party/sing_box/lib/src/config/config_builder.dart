@@ -374,7 +374,7 @@ class SingBoxConfigBuilder {
       'mtu': tun.mtu,
       'auto_route': tun.autoRoute,
       'strict_route': tun.strictRoute,
-      'stack': tun.stack.value,
+      if (tun.stack != SingBoxTunStack.singTun) 'stack': tun.stack.value,
       if (tun.endpointIndependentNat && tun.stack != SingBoxTunStack.system)
         'endpoint_independent_nat': true,
       if (tun.autoRoute && subnets.isNotEmpty) 'route_exclude_address': subnets,

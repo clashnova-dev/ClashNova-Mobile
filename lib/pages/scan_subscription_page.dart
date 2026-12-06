@@ -94,7 +94,7 @@ class _ScanSubscriptionPageState extends State<ScanSubscriptionPage> {
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 36),
+              padding: pageScrollPadding(context, left: 24, top: 0, right: 24, bottom: 36),
               child: Text(
                 t('subs.scanHint'),
                 textAlign: TextAlign.center,

@@ -72,6 +72,24 @@ class AppMetrics {
   static const pad = 20.0;
 }
 
+/// Padding for a scrolling page. [bottom] is the design padding; the home
+/// indicator inset is added so the last row stays above it. The page
+/// background still paints through that inset.
+EdgeInsets pageScrollPadding(
+  BuildContext context, {
+  double left = AppMetrics.pad,
+  double top = AppMetrics.pad,
+  double right = AppMetrics.pad,
+  double bottom = AppMetrics.pad,
+}) {
+  return EdgeInsets.fromLTRB(
+    left,
+    top,
+    right,
+    bottom + MediaQuery.paddingOf(context).bottom,
+  );
+}
+
 /// Resolve a [ThemeMode] to the concrete light/dark it will paint as. `system`
 /// follows the platform brightness; an explicit light or dark choice is kept.
 ///
