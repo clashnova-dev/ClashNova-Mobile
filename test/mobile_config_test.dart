@@ -1,3 +1,4 @@
+import 'package:airport_mobile/core/security.dart';
 import 'package:airport_mobile/mobile_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,9 +36,12 @@ void main() {
           {'type': 'direct', 'tag': 'direct'},
         ],
       }),
-      throwsStateError,
+      throwsA(isA<MobileConfigException>()),
     );
-    expect(() => extractProxyOutbounds({'outbounds': []}), throwsStateError);
+    expect(
+      () => extractProxyOutbounds({'outbounds': []}),
+      throwsA(isA<MobileConfigException>()),
+    );
   });
 
   test('仅模拟器开发地址改写本机订阅主机', () {

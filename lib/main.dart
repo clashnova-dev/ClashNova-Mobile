@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'adaptive.dart';
 import 'app_state.dart';
 import 'env.dart';
 import 'lan_sync_host.dart';
@@ -77,6 +78,14 @@ class _AirportAppState extends State<AirportApp> with WidgetsBindingObserver {
             ],
             // The palette is applied above, from the same mode as themeMode, so a
             // page rebuild cannot paint dark cards on a light background.
+            // Phone widths inset the home indicator and side notch here. Wider
+            // windows and foldables inset per pane so a hinge stays full-bleed.
+            builder: (context, child) {
+              if (child == null) return const SizedBox.shrink();
+              if (PaneSplit.resolve(MediaQuery.of(context)) != null)
+                return child;
+              return SafeArea(top: false, child: child);
+            },
             home: const RootShell(),
           );
         },

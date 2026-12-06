@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:airport_mobile/core/security.dart';
 import 'package:airport_mobile/core/subscription_parser.dart';
 import 'package:airport_mobile/core/subscription_profile.dart';
 import 'package:airport_mobile/app_state.dart';
@@ -122,7 +123,7 @@ void main() {
     ]) {
       expect(
         () => validateSubscriptionProfile({'outbounds': outs}),
-        throwsFormatException,
+        throwsA(isA<MobileConfigException>()),
       );
     }
     expect(

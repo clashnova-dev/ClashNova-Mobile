@@ -130,6 +130,10 @@ ThemeData buildAppTheme(Brightness brightness) {
       ),
     ),
     dividerTheme: DividerThemeData(color: line, space: 1, thickness: 1),
+    // Keep sheets to a phone-like measure on iPad; phones are already narrower.
+    bottomSheetTheme: const BottomSheetThemeData(
+      constraints: BoxConstraints(maxWidth: 520),
+    ),
     // Flat by default: no drop shadows, the accent fill is enough to lift it.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: brand,

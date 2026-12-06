@@ -32,11 +32,15 @@ class _NodesPageState extends State<NodesPage> {
     final nodes = kw.isEmpty
         ? all
         : all
-            .where((n) => [n.name, n.detail, n.type ?? '', n.region ?? '']
-                .join(' ')
-                .toLowerCase()
-                .contains(kw))
-            .toList();
+              .where(
+                (n) => [
+                  n.name,
+                  n.detail,
+                  n.type ?? '',
+                  n.region ?? '',
+                ].join(' ').toLowerCase().contains(kw),
+              )
+              .toList();
     final online = state.activeNodes.where((n) => n.online == true).length;
 
     return Scaffold(
@@ -57,7 +61,11 @@ class _NodesPageState extends State<NodesPage> {
             onSearch: (v) => setState(() => _keyword = v),
             state: state,
           ),
-          _MetaBar(total: state.activeNodes.length, online: online, state: state),
+          _MetaBar(
+            total: state.activeNodes.length,
+            online: online,
+            state: state,
+          ),
           if (state.activeNodes.isNotEmpty) _ChainEntry(state: state),
           Expanded(
             child: RefreshIndicator(
@@ -65,7 +73,9 @@ class _NodesPageState extends State<NodesPage> {
               child: state.activeNodes.isEmpty
                   ? ListView(
                       children: [
-                        SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+                        SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.2,
+                        ),
                         EmptyState(
                           title: t('nodes.empty'),
                           hint: state.loggedIn
@@ -75,43 +85,108 @@ class _NodesPageState extends State<NodesPage> {
                       ],
                     )
                   : nodes.isEmpty
-                      ? EmptyState(title: t('nodes.noMatch'), hint: t('nodes.noMatchHint'))
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                              AppMetrics.pad, 4, AppMetrics.pad, AppMetrics.pad),
-                          itemCount: nodes.length + 1,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (context, i) {
-                            if (i == 0) {
-                              return _AutoTile(
-                                label: t('home.autoSelect'),
-                                desc: t('nodes.autoDesc'),
-                                selected: state.selectedNodeId.isEmpty,
-                                onTap: () => state.selectNode(''),
-                              );
-                            }
-                            final n = nodes[i - 1];
-                            return _NodeTile(
-                              node: n,
-                              unnamed: t('nodes.unnamed'),
-                              timeoutText: t('nodes.timeout'),
-                              offlineText: t('nodes.offline'),
-                              selected: n.id == state.selectedNodeId,
-                              latency: state.latencies[n.id],
-                              onTap: () => state.selectNode(n.id),
-                            );
-                          },
-                        ),
+                  ? EmptyState(
+                      title: t('nodes.noMatch'),
+                      hint: t('nodes.noMatchHint'),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final scale =
+                            MediaQuery.textScalerOf(context).scale(16) / 16;
+                        final wide =
+                            constraints.maxWidth >= 720 && scale <= 1.15;
+                        if (!wide) {
+                          return ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppMetrics.pad,
+                              4,
+                              AppMetrics.pad,
+                              AppMetrics.pad,
+                            ),
+                            itemCount: nodes.length + 1,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, i) {
+                              if (i == 0) return _autoTile(state);
+                              return _nodeTile(state, nodes[i - 1]);
+                            },
+                          );
+                        }
+                        return CustomScrollView(
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppMetrics.pad,
+                                4,
+                                AppMetrics.pad,
+                                0,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: _autoTile(state),
+                              ),
+                            ),
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppMetrics.pad,
+                                8,
+                                AppMetrics.pad,
+                                AppMetrics.pad,
+                              ),
+                              sliver: SliverGrid(
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      mainAxisExtent: 84,
+                                      crossAxisSpacing: 8,
+                                      mainAxisSpacing: 8,
+                                    ),
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, i) => _nodeTile(state, nodes[i]),
+                                  childCount: nodes.length,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _autoTile(AppState state) {
+    final t = state.t;
+    return _AutoTile(
+      label: t('home.autoSelect'),
+      desc: t('nodes.autoDesc'),
+      selected: state.selectedNodeId.isEmpty,
+      onTap: () => state.selectNode(''),
+    );
+  }
+
+  Widget _nodeTile(AppState state, NodeView node) {
+    final t = state.t;
+    return _NodeTile(
+      node: node,
+      unnamed: t('nodes.unnamed'),
+      timeoutText: t('nodes.timeout'),
+      offlineText: t('nodes.offline'),
+      selected: node.id == state.selectedNodeId,
+      latency: state.latencies[node.id],
+      onTap: () => state.selectNode(node.id),
+    );
+  }
 }
 
 class _Tools extends StatelessWidget {
-  const _Tools({required this.search, required this.onSearch, required this.state});
+  const _Tools({
+    required this.search,
+    required this.onSearch,
+    required this.state,
+  });
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final AppState state;
@@ -119,8 +194,12 @@ class _Tools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = state.t;
-    final testLabel =
-        state.testing ? t('nodes.stopProgress', {'done': '${state.probeDone}', 'total': '${state.probeTotal}'}) : t('nodes.testAll');
+    final testLabel = state.testing
+        ? t('nodes.stopProgress', {
+            'done': '${state.probeDone}',
+            'total': '${state.probeTotal}',
+          })
+        : t('nodes.testAll');
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppMetrics.pad, 12, AppMetrics.pad, 8),
       child: Column(
@@ -133,7 +212,11 @@ class _Tools extends StatelessWidget {
               textAlignVertical: TextAlignVertical.center,
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: Icon(LucideIcons.search, size: 18, color: AppColors.muted),
+                prefixIcon: Icon(
+                  LucideIcons.search,
+                  size: 18,
+                  color: AppColors.muted,
+                ),
                 hintText: t('nodes.search'),
                 contentPadding: EdgeInsets.zero,
               ),
@@ -162,9 +245,14 @@ class _Tools extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(40),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: state.testing ? AppColors.fair : AppColors.brand,
+                      backgroundColor: state.testing
+                          ? AppColors.fair
+                          : AppColors.brand,
                     ),
-                    icon: Icon(state.testing ? LucideIcons.square : LucideIcons.wifi, size: 18),
+                    icon: Icon(
+                      state.testing ? LucideIcons.square : LucideIcons.wifi,
+                      size: 18,
+                    ),
                     label: Text(testLabel, overflow: TextOverflow.ellipsis),
                   ),
                 ),
@@ -194,9 +282,9 @@ class _ChainEntry extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppMetrics.radius),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppMetrics.radius),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ChainPage()),
-          ),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const ChainPage())),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -210,13 +298,20 @@ class _ChainEntry extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t('chain.title'),
-                          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
+                      Text(
+                        t('chain.title'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(active ? state.chainSummary : t('chain.entryHint'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text(
+                        active ? state.chainSummary : t('chain.entryHint'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -224,7 +319,11 @@ class _ChainEntry extends StatelessWidget {
                   Pill(t('chain.active'), color: AppColors.good),
                   const SizedBox(width: 6),
                 ],
-                Icon(LucideIcons.chevronRight, color: AppColors.muted, size: 20),
+                Icon(
+                  LucideIcons.chevronRight,
+                  color: AppColors.muted,
+                  size: 20,
+                ),
               ],
             ),
           ),
@@ -235,7 +334,11 @@ class _ChainEntry extends StatelessWidget {
 }
 
 class _MetaBar extends StatelessWidget {
-  const _MetaBar({required this.total, required this.online, required this.state});
+  const _MetaBar({
+    required this.total,
+    required this.online,
+    required this.state,
+  });
   final int total;
   final int online;
   final AppState state;
@@ -249,7 +352,10 @@ class _MetaBar extends StatelessWidget {
         children: [
           Text(
             showOnline
-                ? state.t('nodes.metaOnline', {'total': '$total', 'online': '$online'})
+                ? state.t('nodes.metaOnline', {
+                    'total': '$total',
+                    'online': '$online',
+                  })
                 : state.t('nodes.metaCount', {'total': '$total'}),
             style: TextStyle(color: AppColors.muted, fontSize: 13),
           ),
@@ -260,7 +366,9 @@ class _MetaBar extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
-                  value: state.probeTotal == 0 ? null : state.probeDone / state.probeTotal,
+                  value: state.probeTotal == 0
+                      ? null
+                      : state.probeDone / state.probeTotal,
                   minHeight: 5,
                   backgroundColor: AppColors.line,
                   color: AppColors.brand,
@@ -354,7 +462,9 @@ class _LatencyPill extends StatelessWidget {
     final v = ms;
     if (v == null) return const SizedBox.shrink();
     if (v < 0) return Pill(timeoutText, color: AppColors.bad);
-    final tone = v <= 100 ? AppColors.good : (v <= 300 ? AppColors.fair : AppColors.bad);
+    final tone = v <= 100
+        ? AppColors.good
+        : (v <= 300 ? AppColors.fair : AppColors.bad);
     return Pill('$v ms', color: tone);
   }
 }
@@ -399,16 +509,26 @@ class _SelectableRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
                       if (subtitle.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 12,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -416,7 +536,11 @@ class _SelectableRow extends StatelessWidget {
                 if (trailing != null) ...[const SizedBox(width: 8), trailing!],
                 if (selected) ...[
                   const SizedBox(width: 8),
-                  Icon(LucideIcons.circleCheck, color: AppColors.brand, size: 20),
+                  Icon(
+                    LucideIcons.circleCheck,
+                    color: AppColors.brand,
+                    size: 20,
+                  ),
                 ],
               ],
             ),

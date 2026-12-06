@@ -31,9 +31,13 @@ class Panel extends StatelessWidget {
     final content = Container(
       padding: padding ?? const EdgeInsets.all(AppMetrics.gap),
       decoration: BoxDecoration(
-        color: selected ? AppColors.brand.withValues(alpha: 0.08) : AppColors.card,
+        color: selected
+            ? AppColors.brand.withValues(alpha: 0.08)
+            : AppColors.card,
         borderRadius: radius,
-        border: selected ? Border.all(color: AppColors.brand, width: 1.5) : null,
+        border: selected
+            ? Border.all(color: AppColors.brand, width: 1.5)
+            : null,
       ),
       child: child,
     );
@@ -69,7 +73,11 @@ class CodeChip extends StatelessWidget {
           ? Icon(icon, color: tone, size: 18)
           : Text(
               (code == null || code!.isEmpty) ? '··' : code!,
-              style: TextStyle(color: tone, fontSize: 12, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                color: tone,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
     );
   }
@@ -87,7 +95,10 @@ class MenuTile extends StatelessWidget {
     this.subtitle,
     this.trailing,
     required this.onTap,
-  }) : assert(icon != null || leading != null, 'MenuTile needs an icon or a leading widget');
+  }) : assert(
+         icon != null || leading != null,
+         'MenuTile needs an icon or a leading widget',
+       );
 
   final IconData? icon;
 
@@ -114,15 +125,22 @@ class MenuTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.ink)),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: AppColors.ink,
+                      ),
+                    ),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      ),
                     ],
                   ],
                 ),
@@ -161,48 +179,70 @@ class AppDialog extends StatelessWidget {
       backgroundColor: AppColors.sheet,
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppMetrics.radius)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(title,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppMetrics.radius),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
                       style: TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink)),
-                ),
-                InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(LucideIcons.x, size: 20, color: AppColors.muted),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.of(context).pop(),
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        LucideIcons.x,
+                        size: 20,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 13,
+                    height: 1.4,
                   ),
                 ),
               ],
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 6),
-              Text(subtitle!, style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4)),
-            ],
-            const SizedBox(height: 18),
-            child,
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 12),
-                    Expanded(child: actions[i]),
+              const SizedBox(height: 18),
+              child,
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(child: actions[i]),
+                    ],
                   ],
-                ],
-              ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -221,7 +261,12 @@ Future<T?> showAppDialog<T>(
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    builder: (_) => AppDialog(title: title, subtitle: subtitle, actions: actions, child: child),
+    builder: (_) => AppDialog(
+      title: title,
+      subtitle: subtitle,
+      actions: actions,
+      child: child,
+    ),
   );
 }
 
@@ -276,10 +321,15 @@ class AppSelect<T> extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Expanded(
-              child: Text(current.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AppColors.strong, fontWeight: FontWeight.w600)),
+              child: Text(
+                current.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.strong,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             Icon(LucideIcons.chevronDown, size: 18, color: AppColors.muted),
           ],
@@ -293,7 +343,9 @@ class AppSelect<T> extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.sheet,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppMetrics.radius)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppMetrics.radius),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -307,16 +359,23 @@ class AppSelect<T> extends StatelessWidget {
                   width: 36,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 10),
-                  decoration:
-                      BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(
+                    color: AppColors.line,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               if (sheetTitle != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                  child: Text(sheetTitle!,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 17, color: AppColors.ink)),
+                  child: Text(
+                    sheetTitle!,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 17,
+                      color: AppColors.ink,
+                    ),
+                  ),
                 ),
               for (final o in options)
                 InkWell(
@@ -326,18 +385,32 @@ class AppSelect<T> extends StatelessWidget {
                     Navigator.of(ctx).pop();
                   },
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(o.label,
-                              style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: o.value == value ? FontWeight.w600 : FontWeight.w500,
-                                  color: o.value == value ? AppColors.brandText : AppColors.ink)),
+                          child: Text(
+                            o.label,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: o.value == value
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: o.value == value
+                                  ? AppColors.brandText
+                                  : AppColors.ink,
+                            ),
+                          ),
                         ),
                         if (o.value == value)
-                          Icon(LucideIcons.circleCheck, size: 20, color: AppColors.brand),
+                          Icon(
+                            LucideIcons.circleCheck,
+                            size: 20,
+                            color: AppColors.brand,
+                          ),
                       ],
                     ),
                   ),
@@ -381,14 +454,26 @@ class Pill extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
 
 /// Centered empty-state for list pages.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.title, required this.hint, this.action});
+  const EmptyState({
+    super.key,
+    required this.title,
+    required this.hint,
+    this.action,
+  });
   final String title;
   final String hint;
   final Widget? action;
@@ -401,12 +486,20 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppColors.ink)),
+            Text(
+              title,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 16,
+                color: AppColors.ink,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(hint,
-                style: TextStyle(color: AppColors.muted, fontSize: 13),
-                textAlign: TextAlign.center),
+            Text(
+              hint,
+              style: TextStyle(color: AppColors.muted, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
             if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
@@ -419,7 +512,8 @@ class EmptyState extends StatelessWidget {
 String formatBytes(num n) {
   if (n < 1024) return '${n.toStringAsFixed(0)} B';
   if (n < 1024 * 1024) return '${(n / 1024).toStringAsFixed(1)} KB';
-  if (n < 1024 * 1024 * 1024) return '${(n / (1024 * 1024)).toStringAsFixed(1)} MB';
+  if (n < 1024 * 1024 * 1024)
+    return '${(n / (1024 * 1024)).toStringAsFixed(1)} MB';
   return '${(n / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
