@@ -241,6 +241,14 @@ open class SingBoxPacketTunnelProvider: NEPacketTunnelProvider {
         commandServer?.writeMessage(level, message: message)
     }
 
+    /// Remembers why the tunnel is stopping so the app can show it. The
+    /// platform interface runs inside libbox; a thrown error there does not
+    /// reach `startTunnel`'s catch.
+    func noteError(_ message: String) {
+        paths?.writeLastError(message)
+        writeMessage("(packet-tunnel) \(message)")
+    }
+
     private static func failureMessage(_ reason: NEProviderStopReason) -> String? {
         switch reason.rawValue {
         case 2: return "tunnel stopped: the provider failed"

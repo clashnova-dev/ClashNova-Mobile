@@ -95,50 +95,14 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const SubscriptionsPage()),
               ),
             ),
-          ]),
-          const SizedBox(height: 18),
-          _Group(label: t('settings.network'), children: [
             _Row(
               icon: LucideIcons.waypoints,
-              title: t('settings.tunStack'),
+              title: t('settings.network'),
               value: state.tunStack,
-              onTap: () => _showTunStack(context, state),
-            ),
-            _Row(
-              icon: LucideIcons.gauge,
-              title: t('settings.mtu'),
-              value: '${state.tunMtu}',
-              onTap: () => _editMtu(context, state),
-            ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              _Row(
-                icon: LucideIcons.appWindow,
-                title: t('settings.perApp'),
-                value: state.perAppPackages.isEmpty && !state.publicWifi
-                    ? t('settings.allApps')
-                    : t('settings.perAppCount', {'n': '${state.perAppPackages.length}'}),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerAppPage())),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NetworkPage()),
               ),
-            _switch(LucideIcons.globe, t('settings.ipv6'), state.tunIpv6, state.setTunIpv6),
-            _switch(LucideIcons.shield, t('settings.dnsHijack'), state.dnsHijack, state.setDnsHijack),
-            _switch(LucideIcons.refreshCw, t('settings.recoverNetwork'), state.recoverNetwork, state.setRecoverNetwork),
-            _switch(LucideIcons.network, t('settings.bypassLan'), state.bypassLan, state.setBypassLan),
-            if (defaultTargetPlatform == TargetPlatform.android) _AlwaysOnVpnRow(state: state),
-            _Row(
-              icon: LucideIcons.listFilter,
-              title: t('settings.rules'),
-              value: t('settings.subCount', {'n': '${state.ruleSets.length}'}),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RuleSetsPage())),
             ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              _Row(
-                icon: LucideIcons.download,
-                title: t('settings.update'),
-                value: state.availableUpdate == null
-                    ? 'v${AppEnv.appVersion}'
-                    : state.t('settings.updateAvailable', {'version': state.availableUpdate!.version}),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppUpdatePage())),
-              ),
           ]),
           const SizedBox(height: 18),
           _Group(label: t('settings.general'), children: [
@@ -154,9 +118,6 @@ class SettingsPage extends StatelessWidget {
               value: _langLabel(t, state.language),
               onTap: () => _showLanguagePicker(context, state),
             ),
-          ]),
-          const SizedBox(height: 18),
-          _GroupBody(children: [
             _Row(
               icon: LucideIcons.info,
               title: t('settings.about'),
@@ -227,39 +188,6 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _editMtu(BuildContext context, AppState state) async {
-    final next = await showDialog<int>(
-      context: context,
-      builder: (context) => _MtuDialog(initial: state.tunMtu),
-    );
-    if (next != null) await state.setTunMtu(next);
-  }
-
-  void _showTunStack(BuildContext context, AppState state) {
-    const stacks = ['sing-tun', 'mixed', 'system', 'gvisor'];
-    const labels = ['sing-tun', 'Mixed', 'System', 'gVisor'];
-    _showSheet(
-      context,
-      title: state.t('settings.tunStack'),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Text(state.t('settings.tunStackHelp'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
-        ),
-        for (var i = 0; i < stacks.length; i++)
-          _PickerOption(
-            label: labels[i],
-            desc: '',
-            selected: state.tunStack == stacks[i],
-            onTap: () {
-              state.setTunStack(stacks[i]);
-              Navigator.of(context).pop();
-            },
-          ),
-      ],
-    );
-  }
-
   void _showModePicker(BuildContext context, AppState state) {
     final t = state.t;
     _showSheet(
@@ -301,7 +229,12 @@ class SettingsPage extends StatelessWidget {
   }
 
   void _showSheet(BuildContext context, {required String title, required List<Widget> children}) {
-    showModalBottomSheet<void>(
+    _showOptionSheet(context, title: title, children: children);
+  }
+}
+
+void _showOptionSheet(BuildContext context, {required String title, required List<Widget> children}) {
+  showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.sheet,
       isScrollControlled: true,
@@ -343,6 +276,100 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+}
+
+/// 网络设置：协议栈、MTU 和隧道开关。从设置页点「网络」进入。
+class NetworkPage extends StatelessWidget {
+  const NetworkPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final t = state.t;
+    return Scaffold(
+      appBar: AppBar(title: Text(t('settings.network'))),
+      body: ListView(
+        padding: pageScrollPadding(context, top: 8, bottom: 28),
+        children: [
+          _GroupBody(children: [
+            _Row(
+              icon: LucideIcons.waypoints,
+              title: t('settings.tunStack'),
+              value: state.tunStack,
+              onTap: () => _showTunStack(context, state),
+            ),
+            _Row(
+              icon: LucideIcons.gauge,
+              title: t('settings.mtu'),
+              value: '${state.tunMtu}',
+              onTap: () => _editMtu(context, state),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.appWindow,
+                title: t('settings.perApp'),
+                value: state.perAppPackages.isEmpty && !state.publicWifi
+                    ? t('settings.allApps')
+                    : t('settings.perAppCount', {'n': '${state.perAppPackages.length}'}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerAppPage())),
+              ),
+            _switch(LucideIcons.globe, t('settings.ipv6'), state.tunIpv6, state.setTunIpv6),
+            _switch(LucideIcons.shield, t('settings.dnsHijack'), state.dnsHijack, state.setDnsHijack),
+            _switch(LucideIcons.refreshCw, t('settings.recoverNetwork'), state.recoverNetwork, state.setRecoverNetwork),
+            _switch(LucideIcons.network, t('settings.bypassLan'), state.bypassLan, state.setBypassLan),
+            if (defaultTargetPlatform == TargetPlatform.android) _AlwaysOnVpnRow(state: state),
+            _Row(
+              icon: LucideIcons.listFilter,
+              title: t('settings.rules'),
+              value: t('settings.subCount', {'n': '${state.ruleSets.length}'}),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RuleSetsPage())),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.download,
+                title: t('settings.update'),
+                value: state.availableUpdate == null
+                    ? 'v${AppEnv.appVersion}'
+                    : state.t('settings.updateAvailable', {'version': state.availableUpdate!.version}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppUpdatePage())),
+              ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editMtu(BuildContext context, AppState state) async {
+    final next = await showDialog<int>(
+      context: context,
+      builder: (context) => _MtuDialog(initial: state.tunMtu),
+    );
+    if (next != null) await state.setTunMtu(next);
+  }
+
+  void _showTunStack(BuildContext context, AppState state) {
+    const stacks = ['sing-tun', 'mixed', 'system', 'gvisor'];
+    const labels = ['sing-tun', 'Mixed', 'System', 'gVisor'];
+    _showOptionSheet(
+      context,
+      title: state.t('settings.tunStack'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Text(state.t('settings.tunStackHelp'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        ),
+        for (var i = 0; i < stacks.length; i++)
+          _PickerOption(
+            label: labels[i],
+            desc: '',
+            selected: state.tunStack == stacks[i],
+            onTap: () {
+              state.setTunStack(stacks[i]);
+              Navigator.of(context).pop();
+            },
+          ),
+      ],
     );
   }
 }

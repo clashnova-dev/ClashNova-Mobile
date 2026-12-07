@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.system.OsConstants
-import android.util.Log
 import com.qusadprod.sing_box.core.StringArray
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -47,9 +46,7 @@ internal class PlatformInterfaceImpl(private val service: SingBoxVpnService) : P
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
     override fun autoDetectInterfaceControl(fd: Int) {
-        if (!service.protect(fd)) {
-            Log.w(TAG, "protect($fd) failed")
-        }
+        protectOutboundSocket(fd, service::protect)
     }
 
     override fun openTun(options: TunOptions): Int = service.openTun(options)
@@ -219,7 +216,4 @@ internal class PlatformInterfaceImpl(private val service: SingBoxVpnService) : P
         "${address.hostAddress}/$networkPrefixLength"
     }
 
-    private companion object {
-        const val TAG = "sing_box"
-    }
 }

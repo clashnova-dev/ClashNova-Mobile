@@ -25,6 +25,7 @@ import 'observer/sing_box_observer.dart';
 import 'options.dart';
 import 'storage.dart';
 import 'utils/validators.dart';
+import 'utils/log_buffer.dart';
 
 /// The entry point of the plugin: controls the sing-box VPN tunnel.
 ///
@@ -961,21 +962,7 @@ class SingBox {
   /// The log as a growing list (newest last, at most [maxEntries]), handling
   /// resets and clears - convenient for a log screen.
   Stream<List<SingBoxLogEntry>> watchLogBuffer({int maxEntries = 1000}) {
-    final buffer = <SingBoxLogEntry>[];
-    return watchLogEvents().map((event) {
-      switch (event) {
-        case SingBoxLogBatch(:final entries, :final reset):
-          if (reset) buffer.clear();
-          buffer.addAll(entries);
-          final overflow = buffer.length - maxEntries;
-          if (overflow > 0) buffer.removeRange(0, overflow);
-        case SingBoxLogCleared():
-          buffer.clear();
-        case SingBoxLogDefaultLevel():
-          break;
-      }
-      return List<SingBoxLogEntry>.unmodifiable(buffer);
-    });
+    return bufferedLogs(watchLogEvents(), maxEntries: maxEntries);
   }
 
   /// Clears the log buffer of the core.
@@ -1907,6 +1894,13 @@ class _StartWaiter {
   bool _sawActive = false;
   bool _requested = false;
   String? _earlyError;
+  Timer? _disconnectGrace;
+
+  /// iOS reports `disconnected` with no error while saving the VPN profile,
+  /// then moves back to `connecting`. The real stop reason, when there is
+  /// one, arrives on the next state. Wait before treating a silent
+  /// disconnect as the start having failed.
+  static const _disconnectGraceDelay = Duration(seconds: 2);
 
   Future<void> get outcome => _completer.future;
 
@@ -1914,19 +1908,40 @@ class _StartWaiter {
     if (_completer.isCompleted) return;
     switch (state.status) {
       case SingBoxConnectionStatus.connected:
+        _cancelDisconnectGrace();
         _completer.complete();
       case SingBoxConnectionStatus.connecting:
       case SingBoxConnectionStatus.disconnecting:
+        _cancelDisconnectGrace();
         _sawActive = true;
       case SingBoxConnectionStatus.disconnected:
         // Until the tunnel became active or the platform confirmed the
         // request, a plain "disconnected" belongs to the previous session.
         if (_sawActive || _requested) {
-          _fail(state.error);
+          _noteDisconnect(state.error);
         } else if (state.error != null && state.error != _before.error) {
           _earlyError = state.error;
         }
     }
+  }
+
+  void _cancelDisconnectGrace() {
+    _disconnectGrace?.cancel();
+    _disconnectGrace = null;
+  }
+
+  /// A disconnect that already carries a reason fails the start at once.
+  /// A silent one waits, so a following `connecting` or a late error wins.
+  void _noteDisconnect(String? error) {
+    if (error != null && error.isNotEmpty) {
+      _cancelDisconnectGrace();
+      _fail(error);
+      return;
+    }
+    _disconnectGrace ??= Timer(_disconnectGraceDelay, () {
+      _disconnectGrace = null;
+      if (!_completer.isCompleted) _fail(_earlyError);
+    });
   }
 
   /// Called once the platform accepted the start request.
@@ -1943,6 +1958,7 @@ class _StartWaiter {
   }
 
   void cancel() {
+    _cancelDisconnectGrace();
     if (_completer.isCompleted) return;
     _completer.completeError(
       const SingBoxCancelledException('The connection request was superseded.'),
@@ -1950,6 +1966,7 @@ class _StartWaiter {
   }
 
   void dispose() {
+    _cancelDisconnectGrace();
     _subscription.cancel();
     // Nobody awaits a waiter that was cancelled before the platform call
     // returned; keep its error from becoming unhandled.

@@ -44,7 +44,13 @@ internal abstract class CommandSession(
         synchronized(lock) {
             if (job != null) return
             ServiceState.addListener(stateListener)
-            job = scope.launch(Dispatchers.IO) { run() }
+            job = scope.launch(Dispatchers.IO) { run() }.also { worker ->
+                // 引擎销毁会取消 scope，不一定先收到 EventChannel.onCancel。
+                worker.invokeOnCompletion {
+                    ServiceState.removeListener(stateListener)
+                    onStopped()
+                }
+            }
         }
     }
 
@@ -58,6 +64,7 @@ internal abstract class CommandSession(
             current = client
             client = null
         }
+        onStopped()
         if (current != null) {
             Thread({ runCatching { current.disconnect() } }, "sing-box-disconnect").start()
         }
@@ -66,6 +73,7 @@ internal abstract class CommandSession(
     // Callbacks for subclasses (Go threads, only for the active connection).
     protected open fun onConnected() {}
     protected open fun onDisconnected() {}
+    protected open fun onStopped() {}
     protected open fun onStatus(message: StatusMessage) {}
     protected open fun onLogs(messages: LogIterator) {}
     protected open fun onClearLogs() {}

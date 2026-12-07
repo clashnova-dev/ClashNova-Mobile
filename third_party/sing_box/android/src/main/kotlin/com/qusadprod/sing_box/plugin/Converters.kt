@@ -30,12 +30,13 @@ internal object Converters {
     )
 
     fun logEntries(messages: LogIterator): List<Map<String, Any?>> {
-        val result = ArrayList<Map<String, Any?>>(messages.len().coerceAtLeast(0))
+        val result = ArrayDeque<Map<String, Any?>>()
         while (messages.hasNext()) {
             val entry = messages.next() ?: continue
+            if (result.size == 500) result.removeFirst()
             result.add(mapOf("level" to entry.level, "message" to Text.stripAnsi(entry.message ?: "")))
         }
-        return result
+        return result.toList()
     }
 
     fun groups(groups: OutboundGroupIterator): List<Map<String, Any?>> {

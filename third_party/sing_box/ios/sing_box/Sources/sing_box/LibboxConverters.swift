@@ -64,16 +64,6 @@ enum LibboxConverters {
         return items
     }
 
-    static func logs(_ iterator: LibboxLogIteratorProtocol) -> [[String: Any]] {
-        var entries: [[String: Any]] = []
-        while iterator.hasNext() {
-            if let entry = iterator.next() {
-                entries.append(["level": Int(entry.level), "message": entry.message])
-            }
-        }
-        return entries
-    }
-
     static func connection(_ connection: LibboxConnection) -> [String: Any] {
         var processName = ""
         if let info = connection.processInfo {

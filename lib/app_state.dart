@@ -177,11 +177,13 @@ class AppState extends ChangeNotifier {
   final AppUpdateClient updates = AppUpdateClient();
   bool _secureStoreReady = false;
 
-  String _safeError(Object error) => error is MobileSecurityException
-      ? t(error.key)
-      : error is MobileConfigException ? t(error.key, error.params)
-      : error is FormatException ? t('msg.requestFailed')
-      : error.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', '');
+  String _safeError(Object error) {
+    if (error is MobileSecurityException) return t(error.key);
+    if (error is MobileConfigException) return t(error.key, error.params);
+    if (error is FormatException) return t('msg.requestFailed');
+    if (error is SingBoxException) return error.message;
+    return error.toString().replaceFirst('Exception: ', '').replaceFirst('Bad state: ', '');
+  }
 
   // ---- session / settings ----
   String baseUrl = AppEnv.baseUrl;
@@ -349,6 +351,7 @@ class AppState extends ChangeNotifier {
     try {
       await _core.initialize();
       _subs.add(_core.watchState().listen((state) {
+        final previous = phase;
         phase = SingBoxCore.phaseOf(state.status);
         if (phase == Phase.connected) {
           _connectedSince ??= DateTime.now();
@@ -356,7 +359,15 @@ class AppState extends ChangeNotifier {
         } else {
           _connectedSince = null;
           uptime.value = Duration.zero;
-          if (phase == Phase.idle && state.error != null) {
+          // A failed start is often followed by another "connecting" from
+          // the system's auto-reconnect. Keep the failure on screen until
+          // the tunnel actually comes up or the user starts again.
+          if (previous == Phase.failed &&
+              phase == Phase.connecting &&
+              !busy) {
+            phase = Phase.failed;
+          } else if ((phase == Phase.idle || phase == Phase.failed) &&
+              state.error != null) {
             phase = Phase.failed;
             message = t('msg.vpnStopped', {'error': '${state.error}'});
           }

@@ -131,21 +131,31 @@ internal class StatsStreamHandler(scope: CoroutineScope) : CommandStreamHandler(
 /** `sing_box/logs`: `CommandLog`. The first batch after (re)connecting replaces the buffer. */
 internal class LogsStreamHandler(scope: CoroutineScope) : CommandStreamHandler(scope) {
     override fun createSession() = object : CommandSession(Libbox.CommandLog) {
-        @Volatile
-        private var reset = true
+        private val buffer = LogEventBuffer()
+        private val handler = Handler(Looper.getMainLooper())
+        private val flush = object : Runnable {
+            override fun run() {
+                buffer.drain()?.let(sink::success)
+                if (!buffer.closed) handler.postDelayed(this, 250)
+            }
+        }
+
+        init { handler.postDelayed(flush, 250) }
 
         override fun onConnected() {
-            reset = true
+            buffer.clear()
         }
 
         override fun onLogs(messages: LogIterator) {
-            val entries = Converters.logEntries(messages)
-            val isReset = reset
-            reset = false
-            sink.success(mapOf("type" to "logs", "reset" to isReset, "entries" to entries))
+            buffer.append(Converters.logEntries(messages))
         }
 
-        override fun onClearLogs() = sink.success(mapOf("type" to "clear"))
+        override fun onClearLogs() = buffer.clear()
+
+        override fun onStopped() {
+            buffer.close()
+            handler.removeCallbacks(flush)
+        }
 
         override fun onDefaultLogLevel(level: Int) =
             sink.success(mapOf("type" to "defaultLevel", "level" to level))

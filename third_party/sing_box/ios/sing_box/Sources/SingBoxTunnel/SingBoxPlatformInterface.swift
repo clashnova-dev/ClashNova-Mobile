@@ -103,29 +103,33 @@ final class SingBoxPlatformInterface: NSObject, LibboxPlatformInterfaceProtocol,
                     ipv6Prefixes.append(NSNumber(value: prefix.prefix()))
                 }
             }
-            // Like sing-box-for-apple, IPv6 settings are always installed so
-            // that IPv6 traffic cannot bypass the tunnel.
-            let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
-            var ipv6Routes: [NEIPv6Route] = []
-            var ipv6ExcludeRoutes: [NEIPv6Route] = []
-            if let iterator = options.getInet6RouteAddress() {
-                while iterator.hasNext() {
-                    guard let prefix = iterator.next() else { continue }
-                    ipv6Routes.append(NEIPv6Route(destinationAddress: prefix.address(), networkPrefixLength: NSNumber(value: prefix.prefix())))
+            // IPv6 support off means the TUN has no IPv6 address. iOS rejects
+            // NEIPv6Settings with an empty address list, and that stops the
+            // tunnel before it connects. Install IPv6 settings only when the
+            // core actually assigned an address.
+            if !ipv6Address.isEmpty {
+                let ipv6Settings = NEIPv6Settings(addresses: ipv6Address, networkPrefixLengths: ipv6Prefixes)
+                var ipv6Routes: [NEIPv6Route] = []
+                var ipv6ExcludeRoutes: [NEIPv6Route] = []
+                if let iterator = options.getInet6RouteAddress() {
+                    while iterator.hasNext() {
+                        guard let prefix = iterator.next() else { continue }
+                        ipv6Routes.append(NEIPv6Route(destinationAddress: prefix.address(), networkPrefixLength: NSNumber(value: prefix.prefix())))
+                    }
                 }
-            }
-            if ipv6Routes.isEmpty {
-                ipv6Routes.append(NEIPv6Route.default())
-            }
-            if let iterator = options.getInet6RouteExcludeAddress() {
-                while iterator.hasNext() {
-                    guard let prefix = iterator.next() else { continue }
-                    ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: prefix.address(), networkPrefixLength: NSNumber(value: prefix.prefix())))
+                if ipv6Routes.isEmpty {
+                    ipv6Routes.append(NEIPv6Route.default())
                 }
+                if let iterator = options.getInet6RouteExcludeAddress() {
+                    while iterator.hasNext() {
+                        guard let prefix = iterator.next() else { continue }
+                        ipv6ExcludeRoutes.append(NEIPv6Route(destinationAddress: prefix.address(), networkPrefixLength: NSNumber(value: prefix.prefix())))
+                    }
+                }
+                ipv6Settings.includedRoutes = ipv6Routes
+                ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
+                settings.ipv6Settings = ipv6Settings
             }
-            ipv6Settings.includedRoutes = ipv6Routes
-            ipv6Settings.excludedRoutes = ipv6ExcludeRoutes
-            settings.ipv6Settings = ipv6Settings
 
             let hasDefaultRoute = ipv4Routes.contains {
                 $0.destinationAddress == "0.0.0.0" && $0.destinationSubnetMask == "0.0.0.0"
@@ -158,7 +162,13 @@ final class SingBoxPlatformInterface: NSObject, LibboxPlatformInterfaceProtocol,
         }
 
         networkSettings = settings
-        try await tunnel.setTunnelNetworkSettings(settings)
+        do {
+            try await tunnel.setTunnelNetworkSettings(settings)
+        } catch {
+            let message = "set tunnel network settings: \(error.localizedDescription)"
+            tunnel.noteError(message)
+            throw Self.error(message)
+        }
 
         // Find the utun file descriptor owned by this extension (approach of
         // wireguard-apple). The private `packetFlow.socket` key is only used
@@ -177,7 +187,9 @@ final class SingBoxPlatformInterface: NSObject, LibboxPlatformInterfaceProtocol,
             ret0_.pointee = descriptor
             return
         }
-        throw Self.error("missing tun file descriptor")
+        let message = "missing tun file descriptor"
+        tunnel.noteError(message)
+        throw Self.error(message)
     }
 
     // MARK: - Default interface monitor

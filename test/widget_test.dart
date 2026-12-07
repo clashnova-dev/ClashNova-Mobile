@@ -23,6 +23,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     final page = find.byType(SettingsPage);
+    Rect row(String label) => tester.getRect(
+          find.descendant(of: page, matching: find.text(label)),
+        );
+    // 网络、关于和同组其它行共用一条分隔线，间距与组内相邻行一致。
+    expect(row('网络').top - row('订阅').bottom, closeTo(row('节点').top - row('路由模式').bottom, 1));
+    expect(row('关于').top - row('语言').bottom, closeTo(row('语言').top - row('主题').bottom, 1));
+
     final chevrons = find.descendant(
       of: page,
       matching: find.byIcon(LucideIcons.chevronRight),
@@ -33,10 +40,24 @@ void main() {
       expect(tester.getRect(chevrons.at(i)).right, closeTo(chevronRight, 0.5));
     }
 
-    final switches = find.descendant(of: page, matching: find.byType(Switch));
+    await tester.tap(find.descendant(of: page, matching: find.text('网络')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final network = find.byType(NetworkPage);
+    final networkChevrons = find.descendant(
+      of: network,
+      matching: find.byIcon(LucideIcons.chevronRight),
+    );
+    expect(networkChevrons, findsWidgets);
+    final networkRight = tester.getRect(networkChevrons.first).right;
+    for (var i = 0; i < networkChevrons.evaluate().length; i++) {
+      expect(tester.getRect(networkChevrons.at(i)).right, closeTo(networkRight, 0.5));
+    }
+    final switches = find.descendant(of: network, matching: find.byType(Switch));
     expect(switches, findsWidgets);
     for (var i = 0; i < switches.evaluate().length; i++) {
-      expect(tester.getRect(switches.at(i)).right, closeTo(chevronRight, 0.5));
+      expect(tester.getRect(switches.at(i)).right, closeTo(networkRight, 0.5));
     }
   });
 

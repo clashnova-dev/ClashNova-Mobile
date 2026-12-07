@@ -36,6 +36,8 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
     private var connecting = false
     private var connected = false
     private var retryWork: DispatchWorkItem?
+    private var logBuffer: LogEventBuffer?
+    private var logTimer: DispatchSourceTimer?
 
     // clash mode
     private var clashModes: [String] = []
@@ -48,6 +50,11 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
         self.kind = kind
         self.isServiceActive = isServiceActive
         connectQueue = DispatchQueue(label: "sing_box.command.\(kind)")
+    }
+
+    deinit {
+        logTimer?.cancel()
+        logBuffer?.close()
     }
 
     // MARK: FlutterStreamHandler
@@ -87,6 +94,7 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
     // MARK: Connection
 
     private func teardown() {
+        stopLogs()
         generation &+= 1
         retryWork?.cancel()
         retryWork = nil
@@ -124,10 +132,24 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
         }
         connecting = true
         let token = generation
+        stopLogs()
+        if kind == .logs {
+            let buffer = LogEventBuffer()
+            logBuffer = buffer
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
+            timer.setEventHandler { [weak self] in
+                guard let self, token == self.generation, let event = buffer.drain() else { return }
+                self.send(event)
+            }
+            logTimer = timer
+            timer.resume()
+        }
         let options = LibboxCommandClientOptions()
         options.addCommand(kind.command)
         options.statusInterval = Int64(NSEC_PER_SEC)
-        guard let client = LibboxNewCommandClient(ClientHandler(self, token: token), options) else {
+        guard let client = LibboxNewCommandClient(ClientHandler(self, token: token, logs: logBuffer), options) else {
+            stopLogs()
             connecting = false
             scheduleRetry()
             return
@@ -149,6 +171,7 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
                 }
                 self.connecting = false
                 if failure != nil {
+                    self.stopLogs()
                     self.connected = false
                     self.client = nil
                     self.scheduleRetry()
@@ -171,6 +194,7 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
     }
 
     fileprivate func onDisconnected() {
+        stopLogs()
         connected = false
         connecting = false
         let client = client
@@ -186,6 +210,13 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
 
     fileprivate func send(_ event: Any) {
         sink?(event)
+    }
+
+    private func stopLogs() {
+        logBuffer?.close()
+        logBuffer = nil
+        logTimer?.cancel()
+        logTimer = nil
     }
 
     // MARK: Connections throttling
@@ -236,10 +267,12 @@ final class CommandStreamHandler: NSObject, FlutterStreamHandler {
 private final class ClientHandler: NSObject, LibboxCommandClientHandlerProtocol {
     private weak var owner: CommandStreamHandler?
     private let token: UInt64
+    private let logs: LogEventBuffer?
 
-    init(_ owner: CommandStreamHandler, token: UInt64) {
+    init(_ owner: CommandStreamHandler, token: UInt64, logs: LogEventBuffer?) {
         self.owner = owner
         self.token = token
+        self.logs = logs
     }
 
     private func dispatch(_ block: @escaping (CommandStreamHandler) -> Void) {
@@ -255,7 +288,7 @@ private final class ClientHandler: NSObject, LibboxCommandClientHandlerProtocol 
     }
 
     func clearLogs() {
-        dispatch { $0.send(["type": "clear"]) }
+        logs?.clear()
     }
 
     func setDefaultLogLevel(_ level: Int32) {
@@ -264,8 +297,11 @@ private final class ClientHandler: NSObject, LibboxCommandClientHandlerProtocol 
 
     func writeLogs(_ messageList: LibboxLogIteratorProtocol?) {
         guard let messageList else { return }
-        let entries = LibboxConverters.logs(messageList)
-        dispatch { $0.send(["type": "logs", "reset": false, "entries": entries]) }
+        while messageList.hasNext() {
+            if let entry = messageList.next() {
+                logs?.append(["level": Int(entry.level), "message": entry.message])
+            }
+        }
     }
 
     func writeStatus(_ message: LibboxStatusMessage?) {
