@@ -27,6 +27,7 @@ class PerAppSelection {
     this.packages = const [],
     this.publicWifi = false,
     this.defaultBrowser,
+    this.portalApps = const [],
   });
 
   final PerAppMode mode;
@@ -36,6 +37,10 @@ class PerAppSelection {
   /// Package that opens http links, added only while [publicWifi] is on.
   final String? defaultBrowser;
 
+  /// Sign-in packages the device resolved at runtime (OEMs rename them);
+  /// merged with [captivePortalPackages].
+  final List<String> portalApps;
+
   PerAppMode get storedMode => mode;
 }
 
@@ -44,17 +49,21 @@ PerAppMode perAppModeFromName(String? name) =>
 
 /// Merge the user's app list into [base].
 ///
-/// Include mode names the only packages that enter the VPN, so the login app
-/// must stay off that list. Bypass mode adds it to the excluded packages.
-/// Domain probes are sent direct in both modes.
+/// The portal sign-in app only ever talks to the local login page, which a
+/// tunnel can never reach, so it stays outside the VPN in every mode — not
+/// just while the public Wi-Fi preset is on. Include mode names the only
+/// packages that enter the VPN, so the login app must stay off that list;
+/// bypass mode adds it to the excluded packages. The preset additionally
+/// excludes the default browser and sends the domain probes direct.
 SingBoxRoutingRules composePerApp(SingBoxRoutingRules base, PerAppSelection selection) {
-  final extra = selection.publicWifi
-      ? <String>[
-          ...captivePortalPackages,
-          if (selection.defaultBrowser != null && selection.defaultBrowser!.isNotEmpty)
-            selection.defaultBrowser!,
-        ]
-      : const <String>[];
+  final extra = <String>{
+    ...captivePortalPackages,
+    ...selection.portalApps,
+    if (selection.publicWifi &&
+        selection.defaultBrowser != null &&
+        selection.defaultBrowser!.isNotEmpty)
+      selection.defaultBrowser!,
+  }.toList();
   final domains = selection.publicWifi
       ? <String>[...base.bypassDomains, ...captivePortalDomains]
       : base.bypassDomains;

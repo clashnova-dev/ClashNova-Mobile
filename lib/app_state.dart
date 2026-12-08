@@ -1392,6 +1392,7 @@ class AppState extends ChangeNotifier {
         packages: perAppPackages,
         publicWifi: publicWifi,
         defaultBrowser: publicWifi ? await device.defaultBrowser() : null,
+        portalApps: await device.captivePortalApps(),
       );
       final rules = applyLanBypass(
         composePerApp(await _core.routingRules(), selection),

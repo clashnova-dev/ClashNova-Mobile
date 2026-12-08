@@ -286,6 +286,8 @@ const Map<String, String> kDe = {
   'settings.perAppWifi': 'Öffentliches WLAN',
   'settings.perAppWifiHelp': 'Die Anmeldeseite bleibt außerhalb des Proxys, und die Verbindungsprüfung geht direkt.',
   'settings.perAppAlwaysOn': 'Dauerhaftes VPN mit „Verbindungen ohne VPN blockieren“ verhindert die Anmeldung. Schalte die Option zuerst in den Systemeinstellungen aus.',
+  'settings.perAppSystem': 'System-Apps anzeigen',
+  'settings.perAppSystemHelp': 'Zeigt auch Apps ohne Launcher-Symbol, etwa die WLAN-Anmeldung und die Google-Play-Dienste.',
   'settings.rules': 'Eigene Regelsätze',
   'settings.rulesEmpty': 'Noch keine eigenen Regelsätze',
   'settings.rulesEmptyHint': 'sing-box-Regelsatz (.srs oder .json) per Link oder Datei hinzufügen. Dieselbe Kennung ersetzt die Fassung aus dem Abo. Ausschalten stellt das Original wieder her.',

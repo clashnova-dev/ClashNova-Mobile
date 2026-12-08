@@ -8,9 +8,11 @@ class DeviceBridge {
 
   Future<List<String>> abis() => _strings('abis');
 
-  Future<List<InstalledApp>> apps() async {
+  /// Installed apps for the per-app list. [system] also lists packages without
+  /// a launcher icon, such as the Wi-Fi sign-in app.
+  Future<List<InstalledApp>> apps({bool system = false}) async {
     try {
-      final raw = await _channel.invokeMethod<List<dynamic>>('apps');
+      final raw = await _channel.invokeMethod<List<dynamic>>('apps', {'system': system});
       if (raw == null) return const [];
       return [
         for (final item in raw)
@@ -20,6 +22,21 @@ class DeviceBridge {
       return const [];
     }
   }
+
+  /// App icon as PNG bytes, or null when the package has none.
+  Future<Uint8List?> appIcon(String packageName) async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('appIcon', {'package': packageName});
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Packages handling the system captive portal sign-in, detected at runtime
+  /// because the name varies by Android version and OEM.
+  Future<List<String>> captivePortalApps() => _strings('captivePortalApps');
 
   Future<String?> defaultBrowser() async {
     try {

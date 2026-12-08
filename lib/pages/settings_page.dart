@@ -95,6 +95,15 @@ class SettingsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const SubscriptionsPage()),
               ),
             ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.appWindow,
+                title: t('settings.perApp'),
+                value: state.perAppPackages.isEmpty && !state.publicWifi
+                    ? t('settings.allApps')
+                    : t('settings.perAppCount', {'n': '${state.perAppPackages.length}'}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerAppPage())),
+              ),
             _Row(
               icon: LucideIcons.waypoints,
               title: t('settings.network'),
@@ -118,6 +127,15 @@ class SettingsPage extends StatelessWidget {
               value: _langLabel(t, state.language),
               onTap: () => _showLanguagePicker(context, state),
             ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              _Row(
+                icon: LucideIcons.download,
+                title: t('settings.update'),
+                value: state.availableUpdate == null
+                    ? 'v${AppEnv.appVersion}'
+                    : state.t('settings.updateAvailable', {'version': state.availableUpdate!.version}),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppUpdatePage())),
+              ),
             _Row(
               icon: LucideIcons.info,
               title: t('settings.about'),
@@ -305,15 +323,6 @@ class NetworkPage extends StatelessWidget {
               value: '${state.tunMtu}',
               onTap: () => _editMtu(context, state),
             ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              _Row(
-                icon: LucideIcons.appWindow,
-                title: t('settings.perApp'),
-                value: state.perAppPackages.isEmpty && !state.publicWifi
-                    ? t('settings.allApps')
-                    : t('settings.perAppCount', {'n': '${state.perAppPackages.length}'}),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerAppPage())),
-              ),
             _switch(LucideIcons.globe, t('settings.ipv6'), state.tunIpv6, state.setTunIpv6),
             _switch(LucideIcons.shield, t('settings.dnsHijack'), state.dnsHijack, state.setDnsHijack),
             _switch(LucideIcons.refreshCw, t('settings.recoverNetwork'), state.recoverNetwork, state.setRecoverNetwork),
@@ -325,15 +334,6 @@ class NetworkPage extends StatelessWidget {
               value: t('settings.subCount', {'n': '${state.ruleSets.length}'}),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RuleSetsPage())),
             ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              _Row(
-                icon: LucideIcons.download,
-                title: t('settings.update'),
-                value: state.availableUpdate == null
-                    ? 'v${AppEnv.appVersion}'
-                    : state.t('settings.updateAvailable', {'version': state.availableUpdate!.version}),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppUpdatePage())),
-              ),
           ]),
         ],
       ),
@@ -451,11 +451,18 @@ Widget _switch(IconData icon, String title, bool value, ValueChanged<bool> onCha
   return _Row(
     icon: icon,
     title: title,
-    trailing: Switch(
-      value: value,
-      activeThumbColor: AppColors.onBrand,
-      activeTrackColor: AppColors.brand,
-      onChanged: onChanged,
+    // Scaled just enough that the control does not dictate the row height.
+    trailing: SizedBox(
+      height: 28,
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Switch(
+          value: value,
+          activeThumbColor: AppColors.onBrand,
+          activeTrackColor: AppColors.brand,
+          onChanged: onChanged,
+        ),
+      ),
     ),
   );
 }

@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -15,6 +17,7 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -38,7 +41,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "abis" -> result.success(Build.SUPPORTED_ABIS.toList())
-                    "apps" -> result.success(launchableApps())
+                    // Loading hundreds of app labels stalls the UI thread, so list apps off it.
+                    "apps" -> runAsync(result) { installedApps(call.argument<Boolean>("system") == true) }
+                    "appIcon" -> runAsync(result) { appIcon(call.argument<String>("package")) }
+                    "captivePortalApps" -> runAsync(result) { captivePortalApps() }
                     "defaultBrowser" -> result.success(defaultBrowser())
                     "bindDirect" -> result.success(bindDirect(call.argument<Boolean>("enable") == true))
                     "canInstall" -> result.success(packageManager.canRequestPackageInstalls())
@@ -61,17 +67,68 @@ class MainActivity : FlutterActivity() {
         Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
     }.getOrDefault(false)
 
-    private fun launchableApps(): List<Map<String, String>> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-        return resolved.mapNotNull { info ->
-            val name = info.activityInfo?.packageName ?: return@mapNotNull null
-            val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
-            if (label.isEmpty() || label.length > 80) {
-                if (label.isEmpty()) return@mapNotNull null
+    private fun <T> runAsync(result: MethodChannel.Result, block: () -> T) {
+        Thread {
+            try {
+                val value = block()
+                runOnUiThread { result.success(value) }
+            } catch (error: Exception) {
+                runOnUiThread { result.error("device", error.message, null) }
             }
-            mapOf("package" to name, "label" to label.take(80))
-        }.distinctBy { it["package"] }.sortedBy { it["label"] }.take(500)
+        }.start()
+    }
+
+    /**
+     * Launcher apps, or every installed package when [includeSystem] is set. The
+     * Wi-Fi sign-in app and other per-app VPN targets such as Google Play
+     * services have no launcher icon, so they only appear in the full list
+     * (which needs QUERY_ALL_PACKAGES on Android 11+).
+     */
+    private fun installedApps(includeSystem: Boolean): List<Map<String, String>> {
+        val apps = if (includeSystem) {
+            packageManager.getInstalledApplications(0).mapNotNull { info ->
+                val label = info.loadLabel(packageManager).toString().trim()
+                mapOf("package" to info.packageName, "label" to (label.ifEmpty { info.packageName }).take(80))
+            }
+        } else {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL).mapNotNull { info ->
+                val name = info.activityInfo?.packageName ?: return@mapNotNull null
+                val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+                if (label.isEmpty()) return@mapNotNull null
+                mapOf("package" to name, "label" to label.take(80))
+            }
+        }
+        return apps.distinctBy { it["package"] }
+            .sortedBy { it["label"]?.lowercase() }
+            .take(if (includeSystem) 1200 else 500)
+    }
+
+    /** App icon as a small PNG for the per-app list, or null when unavailable. */
+    private fun appIcon(packageName: String?): ByteArray? {
+        if (packageName.isNullOrEmpty()) return null
+        val drawable = runCatching { packageManager.getApplicationIcon(packageName) }.getOrNull() ?: return null
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        bitmap.recycle()
+        return output.toByteArray()
+    }
+
+    /**
+     * Packages handling the system's captive portal sign-in intent. The package
+     * name varies by Android version and OEM, so it is resolved at runtime; the
+     * app keeps a static fallback list for devices that hide it.
+     */
+    private fun captivePortalApps(): List<String> {
+        val intent = Intent("android.net.conn.CAPTIVE_PORTAL") // ConnectivityManager.ACTION_CAPTIVE_PORTAL_SIGN_IN
+        return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .mapNotNull { it.activityInfo?.packageName }
+            .distinct()
     }
 
     private fun defaultBrowser(): String? {

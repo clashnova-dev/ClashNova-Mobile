@@ -18,8 +18,6 @@ class AppUpdatePage extends StatefulWidget {
 }
 
 class _AppUpdatePageState extends State<AppUpdatePage> {
-  final _endpoint = TextEditingController();
-  final _mirror = TextEditingController();
   bool _checking = false;
   bool _downloading = false;
   bool _started = false;
@@ -31,29 +29,11 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    final settings = AppScope.of(context).updateSettings;
-    _endpoint.text = settings.endpoint;
-    _mirror.text = settings.downloadBase;
-    if (settings.automatic) {
+    if (AppScope.of(context).updateSettings.automatic) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _check();
       });
     }
-  }
-
-  @override
-  void dispose() {
-    _endpoint.dispose();
-    _mirror.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveSettings() async {
-    final state = AppScope.of(context);
-    await state.setUpdateSettings(state.updateSettings.copyWith(
-      endpoint: _endpoint.text.trim(),
-      downloadBase: _mirror.text.trim(),
-    ));
   }
 
   Future<void> _check() async {
@@ -65,7 +45,6 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
     final state = AppScope.of(context);
     final t = state.t;
     try {
-      await _saveSettings();
       final offer = await state.checkForUpdate();
       if (!mounted) return;
       setState(() => _status = offer == null ? t('settings.updateNone') : t('settings.updateAvailable', {'version': offer.version}));
@@ -89,7 +68,6 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
     File? file;
     var bound = false;
     try {
-      await _saveSettings();
       if (!state.updateSettings.viaProxy) {
         bound = await state.device.bindDirect(true);
         if (!bound) throw const MobileConfigException('settings.updateFailed', {'error': 'network'});
@@ -156,10 +134,6 @@ class _AppUpdatePageState extends State<AppUpdatePage> {
             value: state.updateSettings.viaProxy,
             onChanged: (value) => state.setUpdateSettings(state.updateSettings.copyWith(viaProxy: value)),
           ),
-          const SizedBox(height: 8),
-          TextField(controller: _mirror, decoration: InputDecoration(labelText: t('settings.updateMirror'), helperText: t('settings.updateMirrorHint'))),
-          const SizedBox(height: 12),
-          TextField(controller: _endpoint, decoration: InputDecoration(labelText: t('settings.updateEndpoint'), helperText: t('settings.updateEndpointHint'))),
           if (_downloading) ...[
             const SizedBox(height: 16),
             LinearProgressIndicator(value: _progress),

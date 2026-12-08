@@ -286,6 +286,8 @@ const Map<String, String> kKo = {
   'settings.perAppWifi': '공용 Wi-Fi 로그인',
   'settings.perAppWifiHelp': '로그인 페이지는 프록시를 거치지 않고, 연결 확인도 직접 연결됩니다.',
   'settings.perAppAlwaysOn': '「항상 VPN」과 「VPN 없이 연결 차단」이 켜져 있으면 로그인 페이지가 열리지 않습니다. 시스템 설정에서 먼저 끄세요.',
+  'settings.perAppSystem': '시스템 앱 표시',
+  'settings.perAppSystemHelp': 'Wi-Fi 로그인이나 Google Play 서비스처럼 런처 아이콘이 없는 앱도 표시합니다.',
   'settings.rules': '사용자 규칙 집합',
   'settings.rulesEmpty': '사용자 규칙 집합이 없습니다',
   'settings.rulesEmptyHint': '링크나 파일로 sing-box 규칙 집합(.srs 또는 .json)을 추가합니다. 같은 태그는 구독의 항목을 대체하고, 끄면 원래대로 돌아갑니다.',

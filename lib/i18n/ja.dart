@@ -271,6 +271,8 @@ const Map<String, String> kJa = {
   'settings.perAppWifi': '公共 Wi-Fi のログイン',
   'settings.perAppWifiHelp': 'ログインページはプロキシを通さず、接続確認も直接通信します。',
   'settings.perAppAlwaysOn': '「常に VPN」と「VPN なしの接続をブロック」がオンだとログインページは開けません。先にシステムの設定をオフにしてください。',
+  'settings.perAppSystem': 'システムアプリを表示',
+  'settings.perAppSystemHelp': 'Wi-Fi ログインや Google Play 開発者サービスなど、アイコンのないアプリも表示します。',
   'settings.rules': 'カスタムルールセット',
   'settings.rulesEmpty': 'カスタムルールセットはまだありません',
   'settings.rulesEmptyHint': 'リンクまたはファイルから sing-box のルールセット（.srs または .json）を追加します。同じタグはサブスクリプションのものを置き換え、オフにすると元に戻ります。',

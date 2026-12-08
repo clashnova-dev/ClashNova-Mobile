@@ -286,6 +286,8 @@ const Map<String, String> kFr = {
   'settings.perAppWifi': 'Connexion Wi-Fi public',
   'settings.perAppWifiHelp': 'La page de connexion reste hors du proxy, et les tests de connectivité passent en direct.',
   'settings.perAppAlwaysOn': 'Un VPN permanent avec « Bloquer les connexions sans VPN » empêche encore la page de connexion. Désactivez d\'abord cette option dans les réglages système.',
+  'settings.perAppSystem': 'Afficher les applis système',
+  'settings.perAppSystemHelp': 'Inclut les applis sans icône de lanceur, comme la page de connexion Wi-Fi et les services Google Play.',
   'settings.rules': 'Jeux de règles perso',
   'settings.rulesEmpty': 'Aucun jeu de règles perso',
   'settings.rulesEmptyHint': 'Ajoutez un jeu sing-box (.srs ou .json) par lien ou fichier. La même étiquette remplace celle de l\'abonnement. La désactiver restaure l\'original.',

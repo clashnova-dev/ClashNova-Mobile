@@ -271,6 +271,8 @@ const Map<String, String> kRu = {
   'settings.perAppWifi': 'Вход в общедоступный Wi-Fi',
   'settings.perAppWifiHelp': 'Страница входа не идёт через прокси, проверка сети тоже идёт напрямую.',
   'settings.perAppAlwaysOn': 'Постоянный VPN с «Блокировать соединения без VPN» не даст открыть страницу входа. Сначала отключите этот пункт в настройках системы.',
+  'settings.perAppSystem': 'Показывать системные приложения',
+  'settings.perAppSystemHelp': 'Включает приложения без значка запуска, например страницу входа в Wi-Fi и сервисы Google Play.',
   'settings.rules': 'Свои наборы правил',
   'settings.rulesEmpty': 'Своих наборов правил пока нет',
   'settings.rulesEmptyHint': 'Добавьте набор sing-box (.srs или .json) по ссылке или из файла. Тот же тег заменяет набор из подписки. Выключение возвращает исходный.',

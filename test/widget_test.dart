@@ -27,8 +27,12 @@ void main() {
           find.descendant(of: page, matching: find.text(label)),
         );
     // 网络、关于和同组其它行共用一条分隔线，间距与组内相邻行一致。
-    expect(row('网络').top - row('订阅').bottom, closeTo(row('节点').top - row('路由模式').bottom, 1));
-    expect(row('关于').top - row('语言').bottom, closeTo(row('语言').top - row('主题').bottom, 1));
+    // Android 上「应用分流」位于订阅和网络之间。
+    expect(row('应用分流').top - row('订阅').bottom, closeTo(row('节点').top - row('路由模式').bottom, 1));
+    expect(row('网络').top - row('应用分流').bottom, closeTo(row('节点').top - row('路由模式').bottom, 1));
+    // Android 上「应用更新」位于语言和关于之间。
+    expect(row('应用更新').top - row('语言').bottom, closeTo(row('语言').top - row('主题').bottom, 1));
+    expect(row('关于').top - row('应用更新').bottom, closeTo(row('语言').top - row('主题').bottom, 1));
 
     final chevrons = find.descendant(
       of: page,

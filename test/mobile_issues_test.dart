@@ -44,6 +44,31 @@ void main() {
     expect(include.bypassDomains, contains('captive.apple.com'));
   });
 
+  test('the sign-in app stays outside the tunnel even without the preset', () {
+    // The portal page is only reachable outside the tunnel, so the login app is
+    // excluded in every mode; the probe domains stay proxied (they are blocked
+    // in some regions, so going direct is opt-in via the preset).
+    final bypass = composePerApp(
+      const SingBoxRoutingRules(),
+      const PerAppSelection(packages: ['com.example.mail'], portalApps: ['com.oem.portallogin']),
+    );
+    expect(
+      bypass.bypassApps,
+      containsAll(['com.example.mail', 'com.android.captiveportallogin', 'com.oem.portallogin']),
+    );
+    expect(bypass.bypassDomains, isNot(contains('connectivitycheck.gstatic.com')));
+
+    final include = composePerApp(
+      const SingBoxRoutingRules(),
+      const PerAppSelection(
+        mode: PerAppMode.include,
+        packages: ['com.oem.portallogin', 'com.example.browser'],
+        portalApps: ['com.oem.portallogin'],
+      ),
+    );
+    expect(include.proxyApps, ['com.example.browser']);
+  });
+
   test('rule files accept sing-box sets and reject dat or mmdb', () {
     final json = utf8.encode(jsonEncode({
       'version': 3,
