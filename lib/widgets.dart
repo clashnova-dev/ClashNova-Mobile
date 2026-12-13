@@ -377,44 +377,52 @@ class AppSelect<T> extends StatelessWidget {
                     ),
                   ),
                 ),
-              for (final o in options)
-                InkWell(
-                  borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
-                  onTap: () {
-                    onChanged(o.value);
-                    Navigator.of(ctx).pop();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            o.label,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: o.value == value
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: o.value == value
-                                  ? AppColors.brandText
-                                  : AppColors.ink,
-                            ),
-                          ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (context, index) {
+                    final o = options[index];
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
+                      onTap: () {
+                        onChanged(o.value);
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
                         ),
-                        if (o.value == value)
-                          Icon(
-                            LucideIcons.circleCheck,
-                            size: 20,
-                            color: AppColors.brand,
-                          ),
-                      ],
-                    ),
-                  ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                o.label,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: o.value == value
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: o.value == value
+                                      ? AppColors.brandText
+                                      : AppColors.ink,
+                                ),
+                              ),
+                            ),
+                            if (o.value == value)
+                              Icon(
+                                LucideIcons.circleCheck,
+                                size: 20,
+                                color: AppColors.brand,
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
+              ),
             ],
           ),
         ),

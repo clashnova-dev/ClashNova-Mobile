@@ -13,6 +13,7 @@ import 'connection.dart';
 import 'core/app_update.dart';
 import 'core/device_bridge.dart';
 import 'core/latency.dart';
+import 'core/node_tls.dart';
 import 'core/local_rule_sets.dart';
 import 'core/mobile_http.dart';
 import 'core/per_app.dart';
@@ -37,11 +38,16 @@ class ExternalSub {
     required this.name,
     required this.url,
     this.outbounds = const [],
+    this.tlsOverrides = const {},
     this.profile,
     this.updatedAt,
   });
 
   factory ExternalSub.fromJson(Map<String, dynamic> json) => ExternalSub(
+        tlsOverrides: {
+          for (final entry in (json['tlsOverrides'] as Map? ?? {}).entries)
+            entry.key as String: Map<String,String>.from(entry.value),
+        },
         profile: json['profile'] is Map
             ? Map<String, dynamic>.from(json['profile'])
             : null,
@@ -62,6 +68,13 @@ class ExternalSub {
   /// Parsed sing-box outbound objects (one per node).
   final List<Map<String, dynamic>> outbounds;
   final Map<String, dynamic>? profile;
+  final TlsOverrides tlsOverrides;
+
+  Profile effectiveProfile() {
+    final result = jsonDecode(jsonEncode(profile ?? {'outbounds':outbounds})) as Profile;
+    applyTlsOverrides(result, tlsOverrides);
+    return result;
+  }
   final DateTime? updatedAt;
 
   String get key => 'ext:$url';
@@ -71,6 +84,7 @@ class ExternalSub {
     String? name,
     List<Map<String, dynamic>>? outbounds,
     Map<String, dynamic>? profile,
+    TlsOverrides? tlsOverrides,
     DateTime? updatedAt,
   }) =>
       ExternalSub(
@@ -78,6 +92,7 @@ class ExternalSub {
         url: url,
         outbounds: outbounds ?? this.outbounds,
         profile: profile ?? this.profile,
+        tlsOverrides: tlsOverrides ?? this.tlsOverrides,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -85,6 +100,7 @@ class ExternalSub {
         'name': name,
         'url': url,
         'outbounds': outbounds,
+        if (tlsOverrides.isNotEmpty) 'tlsOverrides': tlsOverrides,
         if (profile != null) 'profile': profile,
         'updatedAt': updatedAt?.toIso8601String(),
       };
@@ -696,16 +712,19 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _savePrefs() async {
-    final private = {
+  Future<void> _saveSubscriptions(List<ExternalSub> subs) async {
+    if (!_secureStoreReady) throw StateError(t('msg.storageFailed'));
+    await _subscriptionStore.save({
       'selectedNodeId': selectedNodeId,
       'chain': [...chain],
       'activeSubKey': activeSubKey,
-      'externalSubs': externalSubs.map((e) => jsonEncode(e.toJson())).toList(),
-    };
+      'externalSubs': subs.map((e) => jsonEncode(e.toJson())).toList(),
+    });
+  }
+
+  Future<void> _savePrefs() async {
     try {
-      if (!_secureStoreReady) throw StateError('secure storage unavailable');
-      await _subscriptionStore.save(private);
+      await _saveSubscriptions(externalSubs);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('baseUrl', baseUrl);
       await prefs.setString('preferredMode', preferredMode);
@@ -971,6 +990,37 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  ExternalSub? get tlsSubscription {
+    final sub = currentSub();
+    if (sub?.kind != 'external') return null;
+    return externalSubs.where((s) => s.url == sub!.url).firstOrNull;
+  }
+
+  Future<String?> saveNodeTls(ExternalSub sub, String tag, TlsOptions options) async {
+    if (busy || testing || sub != tlsSubscription || refreshingSubs.contains(sub.key) ||
+        !sub.outbounds.any((o) => o['tag'] == tag && canEditTls(o))) {
+      return t('msg.requestFailed');
+    }
+    _set(() => busy = true);
+    try {
+      final overrides = {...sub.tlsOverrides, tag: options};
+      if (options.isEmpty) overrides.remove(tag);
+      final updated = sub.copyWith(tlsOverrides: overrides);
+      final config = updated.effectiveProfile();
+      if (coreReady) await _core.validateProfile(config);
+      if (sub != tlsSubscription) return t('msg.requestFailed');
+      final next = [...externalSubs]..[externalSubs.indexOf(sub)] = updated;
+      await _saveSubscriptions(next);
+      externalSubs = next;
+      latencies.remove(tag);
+      return null;
+    } catch (e) {
+      return _safeError(e);
+    } finally {
+      _set(() => busy = false);
+    }
+  }
+
   Future<void> selectNode(String id) async {
     final previous = selectedNodeId;
     selectedNodeId = id;
@@ -1164,7 +1214,8 @@ class AppState extends ChangeNotifier {
         throw StateError(t('msg.downloadFailed', {'code': '${resp.statusCode}'}));
       }
       final profile = await _loadSubscriptionProfile(resp.body);
-      if (coreReady) await _core.validateProfile(profile);
+      final effective = sub.copyWith(profile: profile).effectiveProfile();
+      if (coreReady) await _core.validateProfile(effective);
       final outs = profileNodes(profile);
       if (outs.isEmpty) throw StateError(t('msg.noNodesInSub'));
       // Re-locate by key: the list may have changed during the await.
@@ -1251,14 +1302,15 @@ class AppState extends ChangeNotifier {
       List<Map<String, dynamic>> outs;
       try {
         profile = await compute(SubscriptionParser.parseProfile, content);
-        if (coreReady) await _core.validateProfile(profile);
+        final effective = byUrl[url]?.copyWith(profile: profile).effectiveProfile() ?? profile;
+        if (coreReady) await _core.validateProfile(effective);
         outs = profileNodes(profile);
       } catch (_) {
         continue; // 跳过无法解析的订阅
       }
       byUrl[url] =
           ExternalSub(name: name, url: url, outbounds: outs,
-        profile: profile, updatedAt: DateTime.now());
+        profile: profile, tlsOverrides: byUrl[url]?.tlsOverrides ?? const {}, updatedAt: DateTime.now());
       count++;
     }
     externalSubs = byUrl.values.toList();
@@ -1445,7 +1497,7 @@ class AppState extends ChangeNotifier {
       e = externalSubs.where((x) => x.url == sub.url).firstOrNull;
     }
     if (e?.profile == null) throw StateError(t('msg.noNodesInSub'));
-    return jsonDecode(jsonEncode(e!.profile)) as Map<String, dynamic>;
+    return e!.effectiveProfile();
   }
 
   Future<void> closeConnection(String id) => _core.closeConnection(id);

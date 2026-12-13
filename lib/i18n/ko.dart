@@ -71,6 +71,17 @@ const Map<String, String> kKo = {
   'home.currentNode': '현재 · {detail}',
 
   // nodes
+  'tls.title': '노드 TLS 설정',
+  'tls.inherit': '구독 설정 사용',
+  'tls.fingerprint': 'TLS 지문',
+  'tls.fragment': 'TLS 분할',
+  'tls.off': '끄기',
+  'tls.suites': '암호 제품군 (TLS 1.2)',
+  'tls.next': '다음 연결에 적용',
+  'tls.reset': '구독 설정 복원',
+  'tls.unsupported': '지원하지 않는 설정: {detail}',
+  'tls.min': '최소 버전',
+  'tls.max': '최대 버전',
   'nodes.title': '노드',
   'nodes.empty': '아직 노드가 없습니다',
   'nodes.emptyHintLoggedIn': '요금제를 구매하고 활성화하면 여기에 노드가 표시됩니다. 또는 구독 페이지에서 사용자 지정 구독을 추가하세요.',

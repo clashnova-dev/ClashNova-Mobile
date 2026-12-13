@@ -71,6 +71,17 @@ const Map<String, String> kDe = {
   'home.currentNode': 'Aktuell · {detail}',
 
   // nodes
+  'tls.title': 'Knoten-TLS',
+  'tls.inherit': 'Wie im Abo',
+  'tls.fingerprint': 'TLS-Fingerabdruck',
+  'tls.fragment': 'TLS-Fragmentierung',
+  'tls.off': 'Aus',
+  'tls.suites': 'Cipher Suites (TLS 1.2)',
+  'tls.next': 'Ab nächster Verbindung aktiv',
+  'tls.reset': 'Abo-Einstellungen verwenden',
+  'tls.unsupported': 'Nicht unterstützte Einstellung: {detail}',
+  'tls.min': 'Mindestversion',
+  'tls.max': 'Höchstversion',
   'nodes.title': 'Knoten',
   'nodes.empty': 'Noch keine Knoten',
   'nodes.emptyHintLoggedIn': 'Sobald du einen Tarif kaufst und aktivierst, erscheinen die Knoten hier; oder füge auf der Abonnements-Seite ein eigenes Abonnement hinzu.',

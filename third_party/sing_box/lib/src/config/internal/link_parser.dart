@@ -7,6 +7,15 @@ import '../outbound.dart';
 import 'json_utils.dart';
 import 'uri_parts.dart';
 
+/// A recognized option that cannot be represented without changing its semantics.
+class UnsupportedLinkOption implements Exception {
+  const UnsupportedLinkOption(this.name);
+  final String name;
+
+  @override
+  String toString() => 'Unsupported link option: $name';
+}
+
 /// Schemes understood by [parseShareLink].
 const supportedSchemes = {
   'vless',
@@ -180,6 +189,7 @@ List<String> _splitList(String? value) => [
 String? normalizeFingerprint(String? value) {
   final fp = value?.trim().toLowerCase();
   if (fp == null || fp.isEmpty || fp == 'none' || fp == 'disable') return null;
+  if (fp == 'unsafe') return null;
   if (utlsFingerprints.contains(fp)) return fp;
   if (fp.startsWith('randomized')) return 'randomized';
   if (fp.startsWith('random')) return 'random';
@@ -224,6 +234,9 @@ Map<String, dynamic>? buildTls({
     if (_nonEmpty(publicKey) == null) {
       throw FormatException('REALITY link has no public key (pbk)', link);
     }
+    if (fingerprint?.trim().toLowerCase() == 'unsafe') {
+      throw const UnsupportedLinkOption('REALITY + unsafe');
+    }
     fp ??= 'chrome';
   }
   return {
@@ -251,6 +264,7 @@ Map<String, dynamic>? buildTransport({
   String? serviceName,
   String? headerType,
   String? earlyData,
+  String? earlyHeader,
 }) {
   final hostValue = _nonEmpty(host);
   var pathValue = _nonEmpty(path);
@@ -290,7 +304,8 @@ Map<String, dynamic>? buildTransport({
         if (hostValue != null) 'headers': {'Host': hostValue},
         if (maxEarlyData != null && maxEarlyData > 0) ...{
           'max_early_data': maxEarlyData,
-          'early_data_header_name': 'Sec-WebSocket-Protocol',
+          'early_data_header_name':
+              _nonEmpty(earlyHeader) ?? 'Sec-WebSocket-Protocol',
         },
       };
     case 'grpc' || 'gun':
@@ -410,6 +425,9 @@ _Parsed _trojan(String link) {
 }
 
 Map<String, dynamic>? _transportFromParams(LinkParts p, String link) {
+  if (p.param(['finalmask']) != null) {
+    throw const UnsupportedLinkOption('finalmask');
+  }
   return buildTransport(
     network: p.param(['type', 'network', 'net']) ?? 'tcp',
     link: link,
@@ -418,6 +436,7 @@ Map<String, dynamic>? _transportFromParams(LinkParts p, String link) {
     serviceName: p.param(['servicename', 'service_name']),
     headerType: p.param(['headertype', 'header_type']),
     earlyData: p.param(['ed']),
+    earlyHeader: p.param(['eh']),
   );
 }
 
@@ -426,7 +445,7 @@ Map<String, dynamic>? _tlsFromParams(
   String security,
   String link,
 ) {
-  return buildTls(
+  final tls = buildTls(
     security: security,
     link: link,
     sni: p.param(['sni', 'peer', 'servername', 'server_name']),
@@ -437,6 +456,14 @@ Map<String, dynamic>? _tlsFromParams(
     publicKey: p.param(['pbk', 'publickey', 'public_key']),
     shortId: p.param(['sid', 'shortid', 'short_id']),
   );
+  final suites = p.param(['ciphersuites', 'cipher_suites', 'cipher-suites']);
+  if (tls != null && suites != null) {
+    tls['cipher_suites'] = suites
+        .split(RegExp(r'[:,\s]+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return tls;
 }
 
 // --- VMess -----------------------------------------------------------------

@@ -71,6 +71,17 @@ const Map<String, String> kFr = {
   'home.currentNode': 'Actuel · {detail}',
 
   // nodes
+  'tls.title': 'TLS du nœud',
+  'tls.inherit': 'Selon l’abonnement',
+  'tls.fingerprint': 'Empreinte TLS',
+  'tls.fragment': 'Fragmentation TLS',
+  'tls.off': 'Désactivée',
+  'tls.suites': 'Suites de chiffrement (TLS 1.2)',
+  'tls.next': 'Actif à la prochaine connexion',
+  'tls.reset': 'Rétablir les paramètres de l’abonnement',
+  'tls.unsupported': 'Configuration non prise en charge : {detail}',
+  'tls.min': 'Version minimale',
+  'tls.max': 'Version maximale',
   'nodes.title': 'Nœuds',
   'nodes.empty': 'Aucun nœud pour l\'instant',
   'nodes.emptyHintLoggedIn': 'Après l\'achat et l\'activation d\'un forfait, les nœuds apparaissent ici ; vous pouvez aussi ajouter un abonnement personnalisé sur la page Abonnements.',

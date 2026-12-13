@@ -20,6 +20,7 @@ export 'config_options.dart'
         SingBoxTunOptions,
         SingBoxTunStack;
 export 'dns_server.dart' show SingBoxDnsServer;
+export 'internal/link_parser.dart' show buildTransport, UnsupportedLinkOption;
 export 'outbound.dart' show SingBoxOutbound;
 export 'routing_rules.dart' show SingBoxRoutingRules;
 export 'rule_sets.dart' show SingBoxRuleSets;

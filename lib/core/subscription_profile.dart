@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:sing_box/sing_box.dart';
 import 'local_rule_sets.dart';
 import 'security.dart';
+import 'node_tls.dart';
 
 typedef Profile = Map<String, dynamic>;
 
@@ -35,6 +36,9 @@ Profile validateSubscriptionProfile(Profile input) {
       'http_clients',
     }.contains(k),
   );
+  for (final node in (config['outbounds'] as List? ?? []).whereType<Map>()) {
+    normalizeTls(node);
+  }
   validateProxyOutbounds(profileNodes(config));
   if (utf8.encode(jsonEncode(config)).length > maxSubscriptionBytes) {
     throw const MobileSecurityException('msg.subscriptionTooLarge');

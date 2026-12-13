@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sing_box/sing_box.dart';
 import 'package:yaml/yaml.dart';
 import 'security.dart';
+import 'node_tls.dart';
 import 'subscription_profile.dart';
 import 'clash_profile.dart';
 
@@ -162,8 +163,15 @@ abstract final class SubscriptionParser {
       final outbounds = SingBoxShareLink.parseSubscription(
         content,
       ).map((o) => o.json).toList();
+      for (final node in outbounds) {
+        normalizeTls(node);
+      }
       validateProxyOutbounds(outbounds);
       return outbounds;
+    } on UnsupportedLinkOption catch (e) {
+      throw MobileConfigException('tls.unsupported', {'detail': e.name});
+    } on MobileConfigException {
+      rethrow;
     } on MobileSecurityException {
       rethrow;
     } catch (_) {
@@ -201,6 +209,10 @@ abstract final class SubscriptionParser {
       if (p is! Map) continue;
       final ob = _clashProxyToOutbound(p.cast<String, dynamic>());
       if (ob == null) continue;
+      if (p['finalmask'] != null) {
+        throw const MobileConfigException('tls.unsupported', {'detail': 'finalmask'});
+      }
+      normalizeTls(ob);
       ob['tag'] = _uniqueTag(
         (ob['tag'] as String?) ?? ob['type'] as String,
         seen,
@@ -353,6 +365,8 @@ abstract final class SubscriptionParser {
     if (alpn is List && alpn.isNotEmpty) {
       tls['alpn'] = alpn.map((e) => e.toString()).toList();
     }
+    final suites = m['cipher-suites'] ?? m['cipherSuites'] ?? m['cipher_suites'] ?? m['ciphersuites'];
+    if (suites != null) tls['cipher_suites'] = suites;
     final fp = (m['client-fingerprint'] ?? '').toString();
     if (fp.isNotEmpty) tls['utls'] = {'enabled': true, 'fingerprint': fp};
     final reality = _plain(m['reality-opts']);
@@ -374,16 +388,18 @@ abstract final class SubscriptionParser {
     final net = (m['network'] ?? '').toString().toLowerCase();
     switch (net) {
       case 'ws':
-        final t = <String, dynamic>{'type': 'ws'};
-        final ws = _plain(m['ws-opts']);
-        if (ws is Map) {
-          if (ws['path'] != null) t['path'] = ws['path'].toString();
-          final headers = _plain(ws['headers']);
-          if (headers is Map && headers['Host'] != null) {
-            t['headers'] = {'Host': headers['Host'].toString()};
-          }
-        }
-        o['transport'] = t;
+        final ws = _plain(m['ws-opts']) as Map? ?? {};
+        final headers = _plain(ws['headers'] ?? m['ws-headers']);
+        final host = headers is Map ? headers['Host'] ?? headers['host'] : m['host'];
+        final early = ws['max-early-data']?.toString();
+        final header = ws['early-data-header-name']?.toString();
+        final transport = buildTransport(
+          network: 'ws', link: '', host: host?.toString(),
+          path: (ws['path'] ?? m['ws-path'])?.toString(),
+          earlyData: early, earlyHeader: header,
+        )!;
+        if (early != null) setEarlyData(transport, early, header);
+        o['transport'] = transport;
         break;
       case 'grpc':
         final t = <String, dynamic>{'type': 'grpc'};

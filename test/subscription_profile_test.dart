@@ -270,6 +270,12 @@ void main() {
         final config = buildMobileProfile(source).config
           ..['inbounds'] = []
           ..remove('experimental');
+        // 可交给真正的 libbox 上下文复测，不能只依赖桌面包装内核的兼容逻辑。
+        final nativeFixtures = Platform.environment['CLASHNOVA_MOBILE_FIXTURES'];
+        if (nativeFixtures != null) {
+          await Directory(nativeFixtures).create(recursive: true);
+          await File('$nativeFixtures/$variant.json').writeAsString(jsonEncode(config));
+        }
         final file = File('${dir.path}/$variant.json');
         await file.writeAsString(jsonEncode(config));
         final check = await Process.run(binary, ['check', '-c', file.path]);

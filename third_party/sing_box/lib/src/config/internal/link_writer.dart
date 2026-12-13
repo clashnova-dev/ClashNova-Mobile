@@ -97,6 +97,7 @@ Map<String, String?> _tlsParams(Map<String, dynamic>? tls) {
     'security': isReality ? 'reality' : 'tls',
     'sni': readString(tls['server_name']),
     'alpn': _join(tls['alpn']),
+    'cipherSuites': _join(tls['cipher_suites'])?.replaceAll(',', ':'),
     'fp': utls != null && readBool(utls['enabled']) == true
         ? readString(utls['fingerprint']) ?? 'chrome'
         : null,
@@ -127,6 +128,10 @@ Map<String, String?> _transportParams(
             ? null
             : readString(headers['Host'] ?? headers['host']),
         'path': path,
+        if (earlyData != null &&
+            earlyData > 0 &&
+            transport['early_data_header_name'] != 'Sec-WebSocket-Protocol')
+          'eh': readString(transport['early_data_header_name']),
       };
     case 'grpc':
       return {

@@ -4,6 +4,8 @@ import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'chain_page.dart';
+import '../core/node_tls.dart';
+import 'node_tls_dialog.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class NodesPage extends StatefulWidget {
@@ -27,6 +29,8 @@ class _NodesPageState extends State<NodesPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final t = state.t;
+    final sub = state.tlsSubscription;
+    final tlsNodes = sub?.outbounds.where(canEditTls).toList();
     final all = state.sortedActiveNodes;
     final kw = _keyword.trim().toLowerCase();
     final nodes = kw.isEmpty
@@ -47,6 +51,15 @@ class _NodesPageState extends State<NodesPage> {
       appBar: AppBar(
         title: Text(t('nodes.title')),
         actions: [
+          if (sub != null && tlsNodes != null && tlsNodes.isNotEmpty)
+            IconButton(
+              tooltip: t('tls.title'),
+              icon: const Icon(LucideIcons.slidersHorizontal),
+              onPressed: state.busy || state.testing ? null : () => showDialog<void>(
+                context: context,
+                builder: (_) => NodeTlsDialog(state: state, sub: sub, nodes: tlsNodes),
+              ),
+            ),
           IconButton(
             tooltip: t('common.refresh'),
             icon: const Icon(LucideIcons.refreshCw),
