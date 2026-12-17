@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../app_state.dart';
 import '../core/node_tls.dart';
+import '../theme.dart';
 import '../widgets.dart';
 
 class NodeTlsDialog extends StatefulWidget {
@@ -83,27 +86,47 @@ class _NodeTlsDialogState extends State<NodeTlsDialog> {
       'min': ['1.2', '1.3'],
       'max': ['1.2', '1.3'],
     };
-    return AlertDialog(
+    final texts = {
+      'suites': t('tls.suites'),
+      'alpn': 'ALPN',
+      if (node['transport']?['type'] == 'ws') 'early': 'WS Early Data (B)',
+    };
+    return AppDialog(
+      title: t('tls.title'),
+      subtitle: t('tls.next'),
       scrollable: true,
-      title: Text(t('tls.title')),
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppSelect<String>(
-              value: tag,
-              options: [
-                for (final n in widget.nodes)
-                  AppSelectOption(n['tag'], n['tag']),
-              ],
-              onChanged: (v) => setState(() => select(v)),
-            ),
-            for (final field in choices.entries) ...[
-              const SizedBox(height: 10),
-              Text(t('tls.${field.key}')),
-              AppSelect<String>(
+      actions: [
+        OutlinedButton(
+          onPressed: saving ? null : () => Navigator.pop(context),
+          child: Text(t('common.cancel')),
+        ),
+        FilledButton(
+          onPressed: saving ? null : () => save(),
+          child: Text(t('common.save')),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppSelect<String>(
+            value: tag,
+            icon: LucideIcons.server,
+            sheetTitle: t('nodes.title'),
+            height: 44,
+            options: [
+              for (final n in widget.nodes) AppSelectOption(n['tag'], n['tag']),
+            ],
+            onChanged: (v) => setState(() => select(v)),
+          ),
+          const SizedBox(height: 16),
+          Divider(color: AppColors.line),
+          const SizedBox(height: 16),
+          for (final field in choices.entries)
+            _Field(
+              label: t('tls.${field.key}'),
+              child: AppSelect<String>(
                 value: draft[field.key] ?? '',
+                sheetTitle: t('tls.${field.key}'),
                 options: [
                   AppSelectOption('', t('tls.inherit')),
                   for (final value in field.value)
@@ -118,49 +141,113 @@ class _NodeTlsDialogState extends State<NodeTlsDialog> {
                 ],
                 onChanged: (v) => setState(() => draft[field.key] = v),
               ),
-            ],
-            for (final field in {
-              'suites': t('tls.suites'),
-              'alpn': 'ALPN',
-              if (node['transport']?['type'] == 'ws')
-                'early': 'WS Early Data (B)',
-            }.entries)
-              TextFormField(
-                key: ValueKey((tag, field.key)),
-                initialValue: draft[field.key],
-                onChanged: (v) => draft[field.key] = v,
-                keyboardType: field.key == 'early'
-                    ? TextInputType.number
-                    : TextInputType.text,
-                decoration: InputDecoration(
-                  labelText: field.value,
-                  hintText: t('tls.inherit'),
+            ),
+          for (final field in texts.entries)
+            _Field(
+              label: field.value,
+              child: Semantics(
+                label: field.value,
+                textField: true,
+                child: TextFormField(
+                  key: ValueKey((tag, field.key)),
+                  initialValue: draft[field.key],
+                  onChanged: (v) => draft[field.key] = v,
+                  keyboardType: field.key == 'early'
+                      ? TextInputType.number
+                      : TextInputType.text,
+                  style: TextStyle(
+                    color: AppColors.strong,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: t('tls.inherit'),
+                    hintStyle: TextStyle(
+                      color: AppColors.muted,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
                 ),
               ),
-            const SizedBox(height: 12),
-            Text(t('tls.next')),
-            if (error != null)
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (error != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.bad.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(AppMetrics.radiusSm),
               ),
-          ],
-        ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(LucideIcons.circleAlert, size: 18, color: AppColors.bad),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                        color: AppColors.bad,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          TextButton.icon(
+            onPressed: saving ? null : () => save(reset: true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.muted,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppMetrics.radiusBtn),
+              ),
+            ),
+            icon: const Icon(LucideIcons.rotateCcw, size: 16),
+            label: Text(t('tls.reset')),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: saving ? null : () => save(reset: true),
-          child: Text(t('tls.reset')),
-        ),
-        TextButton(
-          onPressed: saving ? null : () => Navigator.pop(context),
-          child: Text(t('common.cancel')),
-        ),
-        FilledButton(
-          onPressed: saving ? null : () => save(),
-          child: Text(t('common.save')),
-        ),
-      ],
+    );
+  }
+}
+
+/// A small muted caption above a control, shared by the selects and inputs so
+/// every row in the form reads the same way.
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.child});
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          child,
+        ],
+      ),
     );
   }
 }

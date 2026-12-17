@@ -166,12 +166,17 @@ class AppDialog extends StatelessWidget {
     this.subtitle,
     required this.child,
     this.actions = const [],
+    this.scrollable = false,
   });
 
   final String title;
   final String? subtitle;
   final Widget child;
   final List<Widget> actions;
+
+  /// Lets a tall [child] (long forms) scroll between the header and the
+  /// action row instead of overflowing small screens.
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +234,10 @@ class AppDialog extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 18),
-              child,
+              if (scrollable)
+                Flexible(child: SingleChildScrollView(child: child))
+              else
+                child,
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: 22),
                 Row(
