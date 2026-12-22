@@ -255,6 +255,15 @@ Map<String, dynamic>? buildTls({
   };
 }
 
+// 部分订阅会把分享备注拼进 TCP 字段，分隔符可能编码一到两次。
+// none 只表示没有额外传输层，不能覆盖 TLS / Reality。
+final _tcpFragment = RegExp(r'^tcp(?:#|%23|%2523)');
+
+String normalizeVlessNetwork(String network) {
+  final value = network.trim().toLowerCase();
+  return value == 'none' || _tcpFragment.hasMatch(value) ? 'tcp' : value;
+}
+
 /// Builds the sing-box `transport` object of a V2Ray style link.
 Map<String, dynamic>? buildTransport({
   required String network,
@@ -428,8 +437,11 @@ Map<String, dynamic>? _transportFromParams(LinkParts p, String link) {
   if (p.param(['finalmask']) != null) {
     throw const UnsupportedLinkOption('finalmask');
   }
+  final network = p.param(['type', 'network', 'net']) ?? 'tcp';
   return buildTransport(
-    network: p.param(['type', 'network', 'net']) ?? 'tcp',
+    network: link.toLowerCase().startsWith('vless://')
+        ? normalizeVlessNetwork(network)
+        : network,
     link: link,
     host: p.param(['host']),
     path: p.param(['path']),

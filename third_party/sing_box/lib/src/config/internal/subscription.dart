@@ -9,22 +9,46 @@ import 'link_parser.dart';
 import 'uri_parts.dart';
 
 /// Parses subscription [content]; see `SingBoxShareLink.parseSubscription`.
-List<SingBoxOutbound> parseSubscriptionContent(String content) {
+List<SingBoxOutbound> parseSubscriptionContent(
+  String content, {
+  void Function(String, String)? onSkipped,
+}) {
+  UnsupportedLinkOption? first;
+  SingBoxOutbound? parseLine(String line) {
+    void report(String reason) {
+      if (!line.contains('://')) return;
+      final name = Uri.tryParse(line)?.fragment;
+      onSkipped?.call(name == null || name.isEmpty ? 'proxy' : name, reason);
+    }
+
+    try {
+      return parseShareLink(line);
+    } on UnsupportedLinkOption catch (e) {
+      first ??= e;
+      report(e.name);
+    } on FormatException {
+      report('invalid or unsupported link');
+    } on ArgumentError {
+      report('invalid link parameters');
+    }
+    return null;
+  }
+
   var text = _clean(content);
   if (text.isEmpty) return [];
-  final fromJson = _tryJson(text);
+  final fromJson = _tryJson(text, parseLine);
   if (fromJson != null) return _uniqueTags(fromJson);
   if (!text.contains('://')) {
     final decoded = tryDecodeBase64(text);
     if (decoded != null) {
       text = _clean(decoded);
-      final decodedJson = _tryJson(text);
+      final decodedJson = _tryJson(text, parseLine);
       if (decodedJson != null) return _uniqueTags(decodedJson);
     }
   }
   final result = <SingBoxOutbound>[];
   for (final line in _lines(text)) {
-    final outbound = _tryLink(line);
+    final outbound = parseLine(line);
     if (outbound != null) {
       result.add(outbound);
       continue;
@@ -34,12 +58,13 @@ List<SingBoxOutbound> parseSubscriptionContent(String content) {
       final decoded = tryDecodeBase64(line);
       if (decoded != null && decoded.contains('://')) {
         for (final inner in _lines(_clean(decoded))) {
-          final innerOutbound = _tryLink(inner);
+          final innerOutbound = parseLine(inner);
           if (innerOutbound != null) result.add(innerOutbound);
         }
       }
     }
   }
+  if (result.isEmpty && first != null) throw first!;
   return _uniqueTags(result);
 }
 
@@ -58,17 +83,10 @@ Iterable<String> _lines(String text) sync* {
   }
 }
 
-SingBoxOutbound? _tryLink(String line) {
-  try {
-    return parseShareLink(line);
-  } on FormatException {
-    return null;
-  } on ArgumentError {
-    return null;
-  }
-}
-
-List<SingBoxOutbound>? _tryJson(String text) {
+List<SingBoxOutbound>? _tryJson(
+  String text,
+  SingBoxOutbound? Function(String) parseLine,
+) {
   if (!text.startsWith('{') && !text.startsWith('[')) return null;
   final Object? decoded;
   try {
@@ -79,7 +97,7 @@ List<SingBoxOutbound>? _tryJson(String text) {
   final result = <SingBoxOutbound>[];
   void addObject(Object? item) {
     if (item is String) {
-      final outbound = _tryLink(item);
+      final outbound = parseLine(item);
       if (outbound != null) result.add(outbound);
       return;
     }

@@ -341,7 +341,7 @@ MobileProfile buildMobileProfile(
     cfg['http_clients'] = input['http_clients'];
   }
   SingBoxDnsServer.migrateLegacyBlock(cfg['dns'] as Profile);
-  for (final node in profileNodes(cfg)) {
+  for (final node in (cfg['outbounds'] as List).cast<Profile>()) {
     // 旧拨号策略改为 resolver 选项，不能直接删掉 IPv4/IPv6 偏好。
     final strategy = node.remove('domain_strategy');
     if (strategy != null && strategy != 'as_is') {
@@ -350,10 +350,6 @@ MobileProfile buildMobileProfile(
         'strategy': strategy,
       };
     }
-    final index = (cfg['outbounds'] as List).indexWhere(
-      (o) => o['tag'] == node['tag'],
-    );
-    cfg['outbounds'][index] = node;
   }
   // 远程规则集的旧 download_detour（sing-box 1.16 移除）迁移为显式 http_client.detour。
   // 没有 detour 时不注入 http_client：「使用默认出口」在 sing-box 里没有可写的 JSON

@@ -19,7 +19,25 @@ class MobileConfigException implements Exception {
 }
 
 const maxSubscriptionBytes = 2 * 1024 * 1024;
-const maxProxyNodes = 512;
+const maxProxyNodes = 2048;
+const supportedProxyTypes = {
+  'shadowsocks',
+  'vmess',
+  'vless',
+  'trojan',
+  'hysteria',
+  'hysteria2',
+  'tuic',
+  'anytls',
+  'shadowtls',
+  'socks',
+  'socks-tls',
+  'http',
+  'ssh',
+  'wireguard',
+  'snell',
+  'naive',
+};
 
 void validateSubscriptionSize(String content) {
   if (content.length > maxSubscriptionBytes ||
@@ -34,24 +52,6 @@ void validateProxyOutbounds(List<Map<String, dynamic>> outbounds) {
   if (outbounds.length > maxProxyNodes) {
     throw const MobileSecurityException('msg.subscriptionTooLarge');
   }
-  const types = {
-    'shadowsocks',
-    'vmess',
-    'vless',
-    'trojan',
-    'hysteria',
-    'hysteria2',
-    'tuic',
-    'anytls',
-    'shadowtls',
-    'socks',
-    'socks-tls',
-    'http',
-    'ssh',
-    'wireguard',
-    'snell',
-    'naive',
-  };
   var visited = 0;
   void inspect(Object? value, int depth, String parent) {
     if (depth > 32 || ++visited > 100000) {
@@ -91,7 +91,7 @@ void validateProxyOutbounds(List<Map<String, dynamic>> outbounds) {
   }
 
   for (final outbound in outbounds) {
-    if (!types.contains(outbound['type'])) {
+    if (!supportedProxyTypes.contains(outbound['type'])) {
       throw const MobileSecurityException('msg.unsafeSubscription');
     }
     inspect(outbound, 0, '');

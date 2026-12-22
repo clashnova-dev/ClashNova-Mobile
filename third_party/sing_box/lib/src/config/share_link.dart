@@ -90,8 +90,10 @@ abstract final class SingBoxShareLink {
   /// Invalid lines and unsupported entries are skipped. Duplicate tags get
   /// a ` (2)`, ` (3)`, … suffix. Returns an empty list when nothing usable
   /// is found. Clash YAML subscriptions are not supported.
-  static List<SingBoxOutbound> parseSubscription(String content) =>
-      parseSubscriptionContent(content);
+  static List<SingBoxOutbound> parseSubscription(
+    String content, {
+    void Function(String, String)? onSkipped,
+  }) => parseSubscriptionContent(content, onSkipped: onSkipped);
 
   /// Converts a sing-box outbound (or WireGuard endpoint) object to a share
   /// link, using the formats understood by [parse].

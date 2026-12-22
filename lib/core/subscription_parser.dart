@@ -5,6 +5,7 @@ import 'package:yaml/yaml.dart';
 import 'security.dart';
 import 'node_tls.dart';
 import 'subscription_profile.dart';
+import 'subscription_nodes.dart';
 import 'clash_profile.dart';
 
 /// Turns raw subscription content into sing-box outbound objects.
@@ -20,45 +21,50 @@ import 'clash_profile.dart';
 /// 保存完整规则和策略组，无法保留语义时明确报错，不静默退化成节点列表。
 abstract final class SubscriptionParser {
   /// 完整配置入口；不能用节点列表替代规则/策略组后再保存。
-  static Map<String, dynamic> parseProfile(String content) {
+  static Map<String, dynamic> parseProfile(
+    String content, {
+    OnSkippedNode? onSkipped,
+  }) {
     validateSubscriptionSize(content);
     final trimmed = content.replaceAll('\uFEFF', '').trim();
     if (trimmed.startsWith('{')) {
       final value = jsonDecode(trimmed);
       if (value is Map && value['proxies'] is List) {
-        return preserveClashProfile(
-          Map<String, dynamic>.from(value),
-          _parseClash(trimmed),
-        );
+        return _clashProfile(value.cast<String, dynamic>(), onSkipped);
       }
       if (value is Map && value['outbounds'] is List) {
-        return validateSubscriptionProfile(Map<String, dynamic>.from(value));
+        return filterSubscription(Map<String, dynamic>.from(value), onSkipped);
       }
     }
     if (_looksLikeClash(trimmed)) {
       final source = (_plain(loadYaml(trimmed)) as Map).cast<String, dynamic>();
-      final nodes = _parseClash(trimmed);
-      return preserveClashProfile(source, nodes);
+      return _clashProfile(source, onSkipped);
     }
-    return validateSubscriptionProfile({'outbounds': parse(content)});
+    final nodes = parse(content, onSkipped: onSkipped);
+    if (nodes.isEmpty) throw const MobileConfigException('err.noUsableNodes');
+    return validateSubscriptionProfile({'outbounds': nodes});
   }
 
   /// provider 在导入/刷新时展开并随完整配置缓存，重启无需重新下载。
   static Future<Map<String, dynamic>> loadProfile(
     String content,
-    Future<String> Function(String url, Map<String, String> headers) fetch,
-  ) async {
+    Future<String> Function(String url, Map<String, String> headers) fetch, {
+    OnSkippedNode? onSkipped,
+  }) async {
     validateSubscriptionSize(content);
     dynamic value;
     try {
       value = _plain(loadYaml(content));
     } catch (_) {
-      return parseProfile(content);
+      return parseProfile(content, onSkipped: onSkipped);
     }
     if (value is! Map ||
         (!value.containsKey('proxy-providers') &&
             !value.containsKey('rule-providers'))) {
-      return parseProfile(content);
+      if (value is Map && value['proxies'] is List) {
+        return _clashProfile(value.cast<String, dynamic>(), onSkipped);
+      }
+      return parseProfile(content, onSkipped: onSkipped);
     }
     final source = value.cast<String, dynamic>();
     final proxyProviders = source['proxy-providers'] as Map? ?? {};
@@ -102,11 +108,12 @@ abstract final class SubscriptionParser {
     final proxies = <dynamic>[...(source['proxies'] as List? ?? [])];
     for (final entry in proxyProviders.entries) {
       final data = await payload(entry.value as Map);
-      if (data is! List || data.any((n) => n is! Map)) {
+      if (data is! List) {
         throw const MobileConfigException('err.invalidProxyProvider');
       }
-      proxies.addAll(data);
-      providerNames[entry.key.toString()] = data
+      final named = data.whereType<Map>().where((n) => n['name'] is String);
+      proxies.addAll(named);
+      providerNames[entry.key.toString()] = named
           .map((n) => n['name'] as String)
           .toList();
     }
@@ -121,7 +128,9 @@ abstract final class SubscriptionParser {
       ];
       for (final name in uses) {
         if (!providerNames.containsKey(name)) {
-          throw MobileConfigException('err.proxyProviderNotFound', {'name': name});
+          throw MobileConfigException('err.proxyProviderNotFound', {
+            'name': name,
+          });
         }
         names.addAll(
           providerNames[name]!.where(
@@ -138,19 +147,24 @@ abstract final class SubscriptionParser {
       p['payload'] = await payload(p);
     }
     source.remove('proxy-providers');
-    return parseProfile(jsonEncode(source));
+    return _clashProfile(source, onSkipped);
   }
 
   /// Parse [content] into outbound objects (ready for
   /// `SingBoxConfigBuilder` / `connect`). Returns an empty list when nothing
   /// usable is found.
-  static List<Map<String, dynamic>> parse(String content) {
+  static List<Map<String, dynamic>> parse(
+    String content, {
+    OnSkippedNode? onSkipped,
+  }) {
     validateSubscriptionSize(content);
     final trimmed = content.trim();
     if (trimmed.isEmpty) return const [];
 
     if (_looksLikeClash(trimmed)) {
-      final clash = _parseClash(trimmed);
+      final root = _plain(loadYaml(trimmed));
+      if (root is! Map) return [];
+      final clash = _parseClash(root, onSkipped);
       if (clash.isNotEmpty) {
         validateProxyOutbounds(clash);
         return clash;
@@ -162,12 +176,12 @@ abstract final class SubscriptionParser {
     try {
       final outbounds = SingBoxShareLink.parseSubscription(
         content,
+        onSkipped: onSkipped,
       ).map((o) => o.json).toList();
-      for (final node in outbounds) {
-        normalizeTls(node);
-      }
-      validateProxyOutbounds(outbounds);
-      return outbounds;
+      if (outbounds.isEmpty) return [];
+      return profileNodes(
+        filterSubscription({'outbounds': outbounds}, onSkipped),
+      );
     } on UnsupportedLinkOption catch (e) {
       throw MobileConfigException('tls.unsupported', {'detail': e.name});
     } on MobileConfigException {
@@ -190,35 +204,47 @@ abstract final class SubscriptionParser {
     return hasProxiesKey;
   }
 
-  static List<Map<String, dynamic>> _parseClash(String yamlText) {
-    final dynamic doc;
-    try {
-      doc = loadYaml(yamlText);
-    } catch (_) {
-      return const [];
-    }
-    final root = _plain(doc);
-    if (root is! Map) return const [];
+  static Profile _clashProfile(Profile source, OnSkippedNode? onSkipped) {
+    final nodes = _parseClash(source, onSkipped);
+    if (nodes.isEmpty) throw const MobileConfigException('err.noUsableNodes');
+    return preserveClashProfile(source, nodes, onSkipped: onSkipped);
+  }
+
+  static List<Profile> _parseClash(Map root, OnSkippedNode? onSkipped) {
     final proxies = root['proxies'];
     if (proxies is! List) return const [];
-
-    final seen = <String>{};
-    final result = <Map<String, dynamic>>[];
-    for (final raw in proxies) {
-      final p = _plain(raw);
-      if (p is! Map) continue;
-      final ob = _clashProxyToOutbound(p.cast<String, dynamic>());
-      if (ob == null) continue;
-      if (p['finalmask'] != null) {
-        throw const MobileConfigException('tls.unsupported', {'detail': 'finalmask'});
-      }
-      normalizeTls(ob);
-      ob['tag'] = _uniqueTag(
-        (ob['tag'] as String?) ?? ob['type'] as String,
-        seen,
-      );
-      result.add(ob);
+    if (proxies.length > maxProxyNodes) {
+      throw const MobileSecurityException('msg.subscriptionTooLarge');
     }
+    final seen = <String>{};
+    final result = <Profile>[];
+    MobileConfigException? first;
+    for (final raw in proxies.whereType<Map>()) {
+      final name = raw['name']?.toString() ?? 'proxy';
+      try {
+        final ob = _clashProxyToOutbound(raw.cast<String, dynamic>());
+        if (ob == null) {
+          onSkipped?.call(name, 'unsupported type or invalid endpoint');
+          continue;
+        }
+        if (raw['finalmask'] != null) {
+          throw const MobileConfigException('tls.unsupported', {
+            'detail': 'finalmask',
+          });
+        }
+        normalizeTls(ob);
+        ob['tag'] = _uniqueTag(name, seen);
+        result.add(ob);
+      } on MobileConfigException catch (e) {
+        first ??= e;
+        onSkipped?.call(name, e.params?['detail'] ?? e.key);
+      } on TypeError {
+        onSkipped?.call(name, 'invalid parameters');
+      } on FormatException {
+        onSkipped?.call(name, 'invalid parameters');
+      }
+    }
+    if (result.isEmpty && first != null) throw first;
     return result;
   }
 
@@ -239,7 +265,9 @@ abstract final class SubscriptionParser {
     final name = (m['name'] ?? '').toString();
     final server = (m['server'] ?? '').toString();
     final port = _int(m['port']);
-    if (server.isEmpty || port == null) return null;
+    if (server.trim().isEmpty || port == null || port < 1 || port > 65535) {
+      return null;
+    }
 
     Map<String, dynamic> base() => {
       'tag': name,
@@ -304,6 +332,16 @@ abstract final class SubscriptionParser {
         if (cc.isNotEmpty) o['congestion_control'] = cc;
         _applyTls(o, m, defaultOn: true);
         return o;
+      case 'socks4':
+      case 'socks4a':
+        if (m['tls'] == true) return null;
+        return {
+          ...base(),
+          'type': 'socks',
+          'version': type.substring(5),
+          'network': 'tcp',
+          if (m['username'] != null) 'username': m['username'].toString(),
+        };
       case 'socks5':
       case 'socks':
         final o = base()..['type'] = m['tls'] == true ? 'socks-tls' : 'socks';
@@ -365,7 +403,11 @@ abstract final class SubscriptionParser {
     if (alpn is List && alpn.isNotEmpty) {
       tls['alpn'] = alpn.map((e) => e.toString()).toList();
     }
-    final suites = m['cipher-suites'] ?? m['cipherSuites'] ?? m['cipher_suites'] ?? m['ciphersuites'];
+    final suites =
+        m['cipher-suites'] ??
+        m['cipherSuites'] ??
+        m['cipher_suites'] ??
+        m['ciphersuites'];
     if (suites != null) tls['cipher_suites'] = suites;
     final fp = (m['client-fingerprint'] ?? '').toString();
     if (fp.isNotEmpty) tls['utls'] = {'enabled': true, 'fingerprint': fp};
@@ -385,18 +427,26 @@ abstract final class SubscriptionParser {
   }
 
   static void _applyTransport(Map<String, dynamic> o, Map<String, dynamic> m) {
-    final net = (m['network'] ?? '').toString().toLowerCase();
+    final network = (m['network'] ?? '').toString();
+    final net = o['type'] == 'vless'
+        ? normalizeVlessNetwork(network)
+        : network.trim().toLowerCase();
     switch (net) {
       case 'ws':
         final ws = _plain(m['ws-opts']) as Map? ?? {};
         final headers = _plain(ws['headers'] ?? m['ws-headers']);
-        final host = headers is Map ? headers['Host'] ?? headers['host'] : m['host'];
+        final host = headers is Map
+            ? headers['Host'] ?? headers['host']
+            : m['host'];
         final early = ws['max-early-data']?.toString();
         final header = ws['early-data-header-name']?.toString();
         final transport = buildTransport(
-          network: 'ws', link: '', host: host?.toString(),
+          network: 'ws',
+          link: '',
+          host: host?.toString(),
           path: (ws['path'] ?? m['ws-path'])?.toString(),
-          earlyData: early, earlyHeader: header,
+          earlyData: early,
+          earlyHeader: header,
         )!;
         if (early != null) setEarlyData(transport, early, header);
         o['transport'] = transport;
@@ -429,12 +479,29 @@ abstract final class SubscriptionParser {
         }
         o['transport'] = t;
         break;
+      case '':
+      case 'tcp':
+      case 'raw':
+        break;
+      case 'httpupgrade':
+      case 'quic':
+        o['transport'] = buildTransport(
+          network: net,
+          link: '',
+          host: m['host']?.toString(),
+          path: m['path']?.toString(),
+        );
+        break;
+      default:
+        throw const MobileConfigException('tls.unsupported', {
+          'detail': 'transport',
+        });
     }
   }
 
   static int? _int(Object? v) {
     if (v is int) return v;
-    if (v is num) return v.toInt();
+    if (v is num && v.isFinite && v == v.truncate()) return v.toInt();
     return int.tryParse(v?.toString() ?? '');
   }
 
@@ -447,7 +514,13 @@ abstract final class SubscriptionParser {
         throw const MobileSecurityException('msg.unsafeSubscription');
       }
       if (value is YamlMap) {
-        return value.map((k, v) => MapEntry(k.toString(), walk(v, depth + 1)));
+        return value.map((k, v) {
+          // REALITY short-id 是十六进制字符串。YAML 可能把前导零或 1e 数字读成数值。
+          if (k == 'short-id' && v is num) {
+            return MapEntry(k.toString(), value.nodes[k]!.span.text);
+          }
+          return MapEntry(k.toString(), walk(v, depth + 1));
+        });
       }
       if (value is YamlList) {
         return value.map((v) => walk(v, depth + 1)).toList();

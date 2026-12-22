@@ -1,18 +1,19 @@
 import 'security.dart';
+import 'subscription_nodes.dart';
 import 'subscription_profile.dart';
 
 // 节点协议仍由既有解析器负责；这里单独保存策略关系和有序规则。
-Profile preserveClashProfile(Profile source, List<Profile> nodes) {
+Profile preserveClashProfile(Profile source, List<Profile> nodes, {OnSkippedNode? onSkipped}) {
   final outs = <Profile>[...nodes];
   final excluded = (source['proxies'] as List? ?? [])
       .whereType<Map>()
-      .where((p) => p['type'] == 'ssr')
-      .map((p) => p['name'])
+      .map((p) => p['name']).whereType<String>()
       .toSet();
   final groups = (source['proxy-groups'] as List? ?? []).cast<Map>();
   final tags = {...nodes.map((n) => n['tag']), ...groups.map((g) => g['name'])};
+  excluded.removeAll(tags);
   String unique(String base) {
-    while (tags.contains(base)) {
+    while (tags.contains(base) || excluded.contains(base)) {
       base += '-x';
     }
     tags.add(base);
@@ -27,7 +28,9 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
   String target(String tag) {
     if (tag == 'DIRECT') return direct;
     if (tag == 'REJECT' || tag == 'REJECT-DROP') return block;
-    if (!tags.contains(tag)) throw MobileConfigException('err.policyUnknownNode', {'tag': tag});
+    if (!tags.contains(tag) && !excluded.contains(tag)) {
+      throw MobileConfigException('err.policyUnknownNode', {'tag': tag});
+    }
     return tag;
   }
 
@@ -55,8 +58,10 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
       }
     }
     final collected = <String>[
-      if (group['include-all'] == true || group['include-all-proxies'] == true)
+      if (group['include-all'] == true || group['include-all-proxies'] == true) ...[
         ...nodes.map((n) => n['tag'] as String),
+        ...excluded,
+      ],
     ];
     if (group['filter'] is String) {
       collected.removeWhere((n) => !RegExp(group['filter']).hasMatch(n));
@@ -68,10 +73,7 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
     if (group['exclude-filter'] is String) {
       members.removeWhere((n) => RegExp(group['exclude-filter']).hasMatch(n));
     }
-    final converted = members
-        .where((n) => !excluded.contains(n))
-        .map(target)
-        .toList();
+    final converted = members.map(target).toList();
     if (converted.isEmpty) throw MobileConfigException('err.emptyPolicyGroup', {'name': '${group['name']}'});
     final options = <String, dynamic>{};
     if (kind != 'select') {
@@ -159,7 +161,6 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
           'format': 'binary',
           'url':
               'https://raw.githubusercontent.com/SagerNet/sing-${type.toLowerCase()}/rule-set/$tag.srs',
-          'http_client': {'default_outbound': true},
         });
       }
       return {
@@ -238,12 +239,14 @@ Profile preserveClashProfile(Profile source, List<Profile> nodes) {
           .firstOrNull?['outbound'] ??
       groups.firstOrNull?['name'] ??
       nodes.firstOrNull?['tag'];
-  return validateSubscriptionProfile({
+  final config = <String,dynamic>{
     'outbounds': outs,
     'route': {
       'rules': rules,
       if (root != null) 'final': root,
       if (sets.isNotEmpty) 'rule_set': sets,
     },
-  });
+  };
+  pruneSubscription(config,excluded,onSkipped);
+  return validateSubscriptionProfile(config);
 }

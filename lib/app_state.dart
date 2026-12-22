@@ -22,6 +22,7 @@ import 'core/sing_box_core.dart';
 import 'core/lan/lan_service.dart';
 import 'core/lan/lan_storage.dart';
 import 'core/subscription_parser.dart';
+import 'core/subscription_nodes.dart';
 import 'core/subscription_store.dart';
 import 'core/subscription_profile.dart';
 import 'core/tun_settings.dart';
@@ -29,6 +30,15 @@ import 'env.dart';
 import 'i18n.dart';
 import 'mobile_config.dart';
 import 'theme.dart';
+
+(Profile, List<(String, String)>) _parseSharedSubscription(String content) {
+  final skipped = <(String, String)>[];
+  final profile = SubscriptionParser.parseProfile(
+    content,
+    onSkipped: (name, reason) => skipped.add((name, reason)),
+  );
+  return (profile, skipped);
+}
 
 /// A user-added generic subscription (a Clash / sing-box / share-link URL from
 /// outside the control panel). Its parsed node [outbounds] are cached locally so
@@ -53,7 +63,9 @@ class ExternalSub {
             : null,
         name: json['name'] as String? ?? '',
         url: json['url'] as String? ?? '',
-        outbounds: (json['outbounds'] as List<dynamic>? ?? const [])
+        outbounds: json['profile'] is Profile
+            ? profileNodes(json['profile'] as Profile)
+            : (json['outbounds'] as List<dynamic>? ?? const [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList(),
@@ -99,7 +111,7 @@ class ExternalSub {
   Map<String, dynamic> toJson() => {
         'name': name,
         'url': url,
-        'outbounds': outbounds,
+        if (profile == null) 'outbounds': outbounds,
         if (tlsOverrides.isNotEmpty) 'tlsOverrides': tlsOverrides,
         if (profile != null) 'profile': profile,
         'updatedAt': updatedAt?.toIso8601String(),
@@ -332,6 +344,43 @@ class AppState extends ChangeNotifier {
   // ---- live core streams ----
   final ValueNotifier<SingBoxConnectionStats?> stats = ValueNotifier(null);
   final ValueNotifier<List<SingBoxLogEntry>> logs = ValueNotifier(const []);
+  final _subscriptionWarnings = <SingBoxLogEntry>[];
+  List<SingBoxLogEntry> _coreLogs = const [];
+  final _verified = Expando<bool>();
+
+  void _updateLogs() {
+    if (_subscriptionWarnings.isEmpty) {
+      logs.value = _coreLogs;
+      return;
+    }
+    logs.value = [..._coreLogs, ..._subscriptionWarnings]
+      ..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
+  }
+
+  void _skippedNode(String name, String reason) {
+    // 不记录原始链接、订阅内容或内核错误中的凭据。
+    final label = name.contains('://') ? '…' : name.replaceAll(RegExp(r'[\r\n\t]'), ' ');
+    if (_subscriptionWarnings.length >= 100) _subscriptionWarnings.removeAt(0);
+    _subscriptionWarnings.add(SingBoxLogEntry(
+      level: SingBoxLogLevel.warn,
+      message: 'Skipped proxy "${label.length > 80 ? label.substring(0, 80) : label}": $reason',
+      receivedAt: DateTime.now(),
+    ));
+  }
+
+  Future<Profile> _checkSubscription(Profile profile, ExternalSub? sub) async {
+    try {
+      if (!coreReady || _verified[profile] == true) return profile;
+      final checked = await checkSubscription(profile, _core.validateProfile, _skippedNode);
+      if (sub != null && sub.tlsOverrides.isNotEmpty) {
+        await _core.validateProfile(sub.copyWith(profile: checked).effectiveProfile());
+      }
+      _verified[checked] = true;
+      return checked;
+    } finally {
+      _updateLogs();
+    }
+  }
   final ValueNotifier<List<SingBoxConnection>> connections = ValueNotifier(const []);
 
   /// Live tunnel uptime, ticked each second while connected.
@@ -391,7 +440,10 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }));
       _subs.add(_core.watchStats().listen((s) => stats.value = s));
-      _subs.add(_core.watchLogBuffer(maxEntries: 500).listen((l) => logs.value = l));
+      _subs.add(_core.watchLogBuffer(maxEntries: 500).listen((entries) {
+        _coreLogs = entries;
+        _updateLogs();
+      }));
       _subs.add(_core.watchConnections().listen((c) => connections.value = c));
       _subs.add(_core.watchClashMode().listen((m) {
         clashModes = m.modes;
@@ -1172,10 +1224,9 @@ class AppState extends ChangeNotifier {
       _set(() => message = _safeError(e));
       return;
     }
-    final sub = ExternalSub(
-      name: name.trim().isEmpty ? trimmed : name.trim(),
-      url: trimmed,
-    );
+    final existing = externalSubs.where((e) => e.url == trimmed).firstOrNull;
+    final sub = (existing ?? ExternalSub(name: trimmed, url: trimmed))
+        .copyWith(name: name.trim().isEmpty ? trimmed : name.trim());
     externalSubs = [...externalSubs.where((e) => e.url != trimmed), sub];
     activeSubKey = sub.key;
     selectedNodeId = ''; // new subscription defaults to auto
@@ -1198,7 +1249,7 @@ class AppState extends ChangeNotifier {
           );
         }
         return response.body;
-      });
+      }, onSkipped: _skippedNode);
 
   /// Fetch an external subscription and parse it into nodes.
   Future<void> refreshExternalSub(String key) async {
@@ -1213,9 +1264,7 @@ class AppState extends ChangeNotifier {
       if (resp.statusCode != 200) {
         throw StateError(t('msg.downloadFailed', {'code': '${resp.statusCode}'}));
       }
-      final profile = await _loadSubscriptionProfile(resp.body);
-      final effective = sub.copyWith(profile: profile).effectiveProfile();
-      if (coreReady) await _core.validateProfile(effective);
+      final profile = await _checkSubscription(await _loadSubscriptionProfile(resp.body), sub);
       final outs = profileNodes(profile);
       if (outs.isEmpty) throw StateError(t('msg.noNodesInSub'));
       // Re-locate by key: the list may have changed during the await.
@@ -1301,9 +1350,11 @@ class AppState extends ChangeNotifier {
       Map<String, dynamic> profile;
       List<Map<String, dynamic>> outs;
       try {
-        profile = await compute(SubscriptionParser.parseProfile, content);
-        final effective = byUrl[url]?.copyWith(profile: profile).effectiveProfile() ?? profile;
-        if (coreReady) await _core.validateProfile(effective);
+        final parsed = await compute(_parseSharedSubscription, content);
+        for (final (name, reason) in parsed.$2) {
+          _skippedNode(name, reason);
+        }
+        profile = await _checkSubscription(parsed.$1, byUrl[url]);
         outs = profileNodes(profile);
       } catch (_) {
         continue; // 跳过无法解析的订阅
@@ -1484,7 +1535,7 @@ class AppState extends ChangeNotifier {
         throw StateError(t('msg.subDownloadFailed', {'code': '${response.statusCode}'}));
       }
       try {
-        return await _loadSubscriptionProfile(response.body);
+        return await _checkSubscription(await _loadSubscriptionProfile(response.body), null);
       } on StateError {
         throw StateError(t('msg.noNodesInSub'));
       }
@@ -1497,7 +1548,17 @@ class AppState extends ChangeNotifier {
       e = externalSubs.where((x) => x.url == sub.url).firstOrNull;
     }
     if (e?.profile == null) throw StateError(t('msg.noNodesInSub'));
-    return e!.effectiveProfile();
+    final cached = e!;
+    if (_verified[cached.profile!] == true) return cached.effectiveProfile();
+    // 首次读取旧缓存也要使用当前版本的 libbox 检查，失败时不覆盖之前保存的订阅。
+    final source = filterSubscription(jsonDecode(jsonEncode(cached.profile)) as Profile, _skippedNode);
+    final checked = await _checkSubscription(source, cached);
+    final updated = cached.copyWith(profile: checked, outbounds: profileNodes(checked));
+    final index = externalSubs.indexOf(cached);
+    if (index < 0) throw StateError(t('msg.noNodesInSub'));
+    externalSubs = [...externalSubs]..[index] = updated;
+    _validateSelection();
+    return updated.effectiveProfile();
   }
 
   Future<void> closeConnection(String id) => _core.closeConnection(id);
